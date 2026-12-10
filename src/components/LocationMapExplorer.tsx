@@ -273,13 +273,10 @@ export function LocationMapExplorer() {
     return pts;
   }, [visibleReports, userLocation, searchedPlace]);
 
-  const initialCenter = useMemo(
-    () =>
-      selectedReport && isValidCoordinate(selectedReport.approxLat, selectedReport.approxLng)
-        ? { lat: selectedReport.approxLat, lng: selectedReport.approxLng }
-        : computeMapCenter(validPoints, DEFAULT_MAP_CENTER),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    []
+  const [initialCenter] = useState(() =>
+    selectedReport && isValidCoordinate(selectedReport.approxLat, selectedReport.approxLng)
+      ? { lat: selectedReport.approxLat, lng: selectedReport.approxLng }
+      : computeMapCenter(validPoints, DEFAULT_MAP_CENTER)
   );
 
   const handleSelectReport = useCallback(

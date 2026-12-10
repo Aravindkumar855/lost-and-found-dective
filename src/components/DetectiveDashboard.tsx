@@ -1,50 +1,36 @@
 import React, { useMemo, useState } from 'react';
 import { motion } from 'motion/react';
 import {
-  AlertTriangle,
   ArrowRight,
   Bell,
-  Check,
   CheckCircle2,
-  Clock,
-  Compass,
-  Copy,
-  Download,
-  ExternalLink,
-  Eye,
-  EyeOff,
-  Flag,
-  KeyRound,
   Loader2,
-  MapPin,
-  MessageSquare,
   Plus,
-  Printer,
   RefreshCw,
-  Scale,
   Search,
-  Send,
-  ShieldAlert,
   ShieldCheck,
   Sparkles,
-  UserX,
 } from 'lucide-react';
 import { useFindIt } from '../context/FindItContext';
 import {
   buildForensicDiff,
   buildPrintablePosterSvgString,
   buildQrMatrix,
+  downloadSvgFile,
 } from '../lib/detectiveExtras';
 import {
   formatRelativeDate,
   getNextRecoveryStatus,
-  getStageIndex,
   getStageMeta,
-  RECOVERY_STAGES,
 } from '../lib/workflow';
 import type { ConfidenceTier, RetracePlan } from '../types/findit';
-import { ConfidenceRing, EmptyState, ImageWithFallback } from './ui/DesignSystem';
+import { ConfidenceRing, EmptyState } from './ui/DesignSystem';
 import { AnimatedCounter, EXPO_EASE, SMOOTH_SPRING } from './ui/MotionPrimitives';
+import { DashboardOverviewTab } from './dashboard/DashboardOverviewTab';
+import { DashboardVerificationTab } from './dashboard/DashboardVerificationTab';
+import { DashboardPlaybookTab } from './dashboard/DashboardPlaybookTab';
+import { DashboardRecoveryTab } from './dashboard/DashboardRecoveryTab';
+import { DashboardMessagesTab } from './dashboard/DashboardMessagesTab';
 
 type InvestigationTab = 'overview' | 'verification' | 'playbook' | 'recovery' | 'messages';
 type MatchSortKey = 'confidence' | 'newest';
@@ -290,15 +276,7 @@ export function DetectiveDashboard() {
   const handleDownloadPoster = () => {
     if (!activeLost) return;
     const svg = buildPrintablePosterSvgString(activeLost, activeMatch?.investigationId);
-    const blob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `findit-poster-${activeLost.reportId.toLowerCase()}.svg`;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    URL.revokeObjectURL(url);
+    downloadSvgFile(svg, `findit-poster-${activeLost.reportId.toLowerCase()}.svg`);
     showToast('success', 'Downloaded privacy-safe printable poster (.svg).');
   };
 
@@ -778,968 +756,81 @@ export function DetectiveDashboard() {
                 </div>
               </div>
 
-              {/* TAB 1: AI COMPARISON & FORENSIC DIFF */}
               {activeTab === 'overview' && (
-                <motion.div
-                  key={`overview-${activeMatch.matchId}`}
-                  initial={{ opacity: 0, y: 8 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.24, ease: EXPO_EASE }}
-                  className="p-5 sm:p-6 space-y-6"
-                >
-                  {/* AI Explanation & Signal Breakdown */}
-                  <div className="p-4 sm:p-5 rounded-xl bg-[#F8FAFC] border border-slate-200 space-y-4">
-                    <div className="flex items-start gap-2.5">
-                      <Sparkles className="w-4 h-4 text-[#4F46E5] shrink-0 mt-0.5" aria-hidden="true" />
-                      <div>
-                        <p className="text-xs font-bold text-[#0B1120]">AI Match Assessment</p>
-                        <p className="text-sm text-slate-700 mt-1 leading-relaxed">
-                          {activeMatch.explanation}
-                        </p>
-                        {activeMatch.recommendedAction && (
-                          <p className="text-xs font-medium text-[#4F46E5] mt-2">
-                            Recommended Next Step: {activeMatch.recommendedAction}
-                          </p>
-                        )}
-                      </div>
-                    </div>
-
-                    {/* Factor Score Bars */}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-slate-200/70">
-                      {factorScoreMap.map((f, idx) => (
-                        <div key={f.label} className="space-y-1">
-                          <div className="flex items-center justify-between text-xs">
-                            <span className="text-slate-600 font-medium">{f.label}</span>
-                            <span className="font-mono font-semibold text-[#0B1120] tabular-nums">
-                              {f.score}%
-                            </span>
-                          </div>
-                          <div className="h-1.5 w-full bg-slate-200 rounded-full overflow-hidden">
-                            <motion.div
-                              initial={{ scaleX: 0 }}
-                              animate={{ scaleX: f.score / 100 }}
-                              transition={{ duration: 0.55, delay: idx * 0.05, ease: EXPO_EASE }}
-                              className="h-full w-full bg-[#4F46E5] rounded-full origin-left"
-                            />
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-
-                    {/* Distance & Timeline Summary */}
-                    <div className="pt-2 border-t border-slate-200/70 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600">
-                      <span>
-                        Category overlap:{' '}
-                        <strong className="font-mono text-[#0B1120] tabular-nums">
-                          {Math.round(
-                            activeMatch.matchingFactors.categorySimilarity <= 1
-                              ? activeMatch.matchingFactors.categorySimilarity * 100
-                              : activeMatch.matchingFactors.categorySimilarity
-                          )}
-                          %
-                        </strong>
-                      </span>
-                      {activeMatch.matchingFactors.distanceKm !== null && (
-                        <span>
-                          Haversine distance:{' '}
-                          <strong className="font-mono text-[#0B1120] tabular-nums">
-                            {activeMatch.matchingFactors.distanceKm.toFixed(2)} km
-                          </strong>
-                        </span>
-                      )}
-                      {activeMatch.matchingFactors.daysApart !== null && (
-                        <span>
-                          Date separation:{' '}
-                          <strong className="font-mono text-[#0B1120] tabular-nums">
-                            {activeMatch.matchingFactors.daysApart} day
-                            {activeMatch.matchingFactors.daysApart === 1 ? '' : 's'}
-                          </strong>
-                        </span>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Side-by-Side Visual Item Comparison */}
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    {[
-                      { label: 'Lost Report', tone: 'text-[#D97706]', report: activeLost },
-                      { label: 'Found Report', tone: 'text-[#059669]', report: activeFound },
-                    ].map(({ label, tone, report }) => (
-                      <article
-                        key={report.reportId}
-                        className="rounded-xl border border-slate-200 bg-white overflow-hidden flex flex-col"
-                      >
-                        <div className="aspect-[16/10] bg-slate-100 relative overflow-hidden">
-                          <ImageWithFallback
-                            src={report.imageUrls[0]}
-                            alt={report.itemName}
-                            className="w-full h-full object-cover"
-                          />
-                        </div>
-                        <div className="p-4 flex-1 flex flex-col justify-between space-y-3">
-                          <div>
-                            <div className="flex items-center justify-between gap-2 text-xs">
-                              <span className={`font-semibold ${tone}`}>{label}</span>
-                              <span className="font-mono text-slate-500">{report.reportId}</span>
-                            </div>
-                            <h3 className="text-base font-bold text-[#0B1120] mt-1">
-                              {report.itemName}
-                            </h3>
-                            <p className="text-xs text-slate-500 mt-0.5">
-                              {report.category} · {report.brand || 'Unbranded'} ·{' '}
-                              {report.color || 'Color N/A'}
-                            </p>
-                            <p className="text-xs text-slate-700 mt-2 leading-relaxed line-clamp-3">
-                              {report.description}
-                            </p>
-                          </div>
-
-                          <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-2 text-xs text-slate-500">
-                            <span className="inline-flex items-center gap-1 truncate">
-                              <MapPin className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                              {report.location} · {report.eventDate}
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() => openItemDetail(report.reportId)}
-                              className="inline-flex items-center gap-1 font-semibold text-[#4F46E5] hover:underline whitespace-nowrap shrink-0"
-                            >
-                              Details
-                              <ExternalLink className="w-3 h-3" aria-hidden="true" />
-                            </button>
-                          </div>
-                        </div>
-                      </article>
-                    ))}
-                  </div>
-
-                  {/* Forensic Trait Evidence Matrix */}
-                  <div className="rounded-xl border border-slate-200 overflow-hidden">
-                    <div className="px-4 py-3 bg-[#F8FAFC] border-b border-slate-200 flex items-center justify-between gap-2">
-                      <h3 className="text-xs font-bold text-[#0B1120] flex items-center gap-1.5">
-                        <Scale className="w-4 h-4 text-[#4F46E5]" aria-hidden="true" />
-                        Forensic Trait Evidence Matrix
-                      </h3>
-                      <span className="text-[11px] text-slate-500">
-                        Side-by-side attribute verification
-                      </span>
-                    </div>
-                    <div className="overflow-x-auto">
-                      <table className="w-full text-left border-collapse text-xs">
-                        <thead>
-                          <tr className="border-b border-slate-200 text-slate-500 bg-white">
-                            <th className="py-2.5 px-4 font-semibold">Trait</th>
-                            <th className="py-2.5 px-4 font-semibold">Lost Report</th>
-                            <th className="py-2.5 px-4 font-semibold">Found Report</th>
-                            <th className="py-2.5 px-4 font-semibold">Signal</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-100 bg-white">
-                          {forensicRows.map((row) => (
-                            <tr key={row.trait} className="hover:bg-slate-50/70">
-                              <td className="py-2.5 px-4 font-semibold text-[#0B1120] whitespace-nowrap">
-                                {row.trait}
-                              </td>
-                              <td className="py-2.5 px-4 text-slate-700">{row.lostValue}</td>
-                              <td className="py-2.5 px-4 text-slate-700">{row.foundValue}</td>
-                              <td className="py-2.5 px-4 whitespace-nowrap font-semibold">
-                                <span
-                                  className={
-                                    row.verdict === 'match'
-                                      ? 'text-[#059669]'
-                                      : row.verdict === 'partial'
-                                        ? 'text-[#4F46E5]'
-                                        : row.verdict === 'conflict'
-                                          ? 'text-red-600'
-                                          : 'text-slate-400'
-                                  }
-                                >
-                                  {row.verdict === 'match'
-                                    ? 'Aligned'
-                                    : row.verdict === 'partial'
-                                      ? 'Partial'
-                                      : row.verdict === 'conflict'
-                                        ? 'Mismatch'
-                                        : 'N/A'}
-                                </span>
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  </div>
-                </motion.div>
+                <DashboardOverviewTab
+                  activeMatch={activeMatch}
+                  activeLost={activeLost}
+                  activeFound={activeFound}
+                  factorScoreMap={factorScoreMap}
+                  forensicRows={forensicRows}
+                  onOpenItemDetail={openItemDetail}
+                />
               )}
 
-              {/* TAB 2: OWNERSHIP VERIFICATION */}
               {activeTab === 'verification' && (
-                <div className="p-5 sm:p-6 space-y-5">
-                  <div className="p-4 rounded-xl bg-[#F8FAFC] border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                    <div>
-                      <p className="text-xs font-semibold text-[#4F46E5]">
-                        Zero-Leak Ownership Challenge
-                      </p>
-                      <h3 className="text-base font-bold text-[#0B1120] mt-0.5 capitalize">
-                        {activeVerification
-                          ? `Verification Status: ${activeVerification.reviewStatus.replace(/_/g, ' ')}`
-                          : 'Confirm True Ownership Before Handoff'}
-                      </h3>
-                      <p className="text-xs text-slate-600 mt-1">
-                        Lost &amp; Found Detective generates targeted questions from withheld identifying details without revealing any private answers.
-                      </p>
-                    </div>
-                    {!activeVerification && (
-                      <button
-                        type="button"
-                        onClick={handleStartVerification}
-                        disabled={verLoading}
-                        className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-white bg-[#4F46E5] hover:bg-[#4338CA] rounded-lg disabled:opacity-60 whitespace-nowrap shrink-0"
-                      >
-                        {verLoading && <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />}
-                        Generate Verification Questions
-                      </button>
-                    )}
-                  </div>
-
-                  {activeVerification && (
-                    <div className="space-y-5">
-                      {/* Evaluated Result Banner */}
-                      {activeVerification.reviewStatus !== 'pending_answers' && (
-                        <div
-                          className={`p-4 rounded-xl border text-xs space-y-2 ${
-                            activeVerification.reviewStatus === 'verified'
-                              ? 'bg-emerald-50 border-emerald-200 text-emerald-950'
-                              : activeVerification.reviewStatus === 'needs_admin_review'
-                                ? 'bg-amber-50 border-amber-200 text-amber-950'
-                                : 'bg-red-50 border-red-200 text-red-950'
-                          }`}
-                        >
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <span className="font-bold text-sm flex items-center gap-1.5">
-                              {activeVerification.reviewStatus === 'verified' ? (
-                                <CheckCircle2 className="w-4 h-4 text-[#059669]" aria-hidden="true" />
-                              ) : (
-                                <ShieldAlert className="w-4 h-4 text-[#D97706]" aria-hidden="true" />
-                              )}
-                              {activeVerification.reviewStatus === 'verified'
-                                ? 'Ownership Verified'
-                                : activeVerification.reviewStatus === 'needs_admin_review'
-                                  ? 'Queued for Manual Moderator Review'
-                                  : 'Verification Rejected'}
-                            </span>
-                            {activeVerification.assessmentScore !== null && (
-                              <span className="font-mono font-bold tabular-nums">
-                                Score: {activeVerification.assessmentScore}%
-                              </span>
-                            )}
-                          </div>
-                          {activeVerification.assessmentReasoning && (
-                            <p className="leading-relaxed">{activeVerification.assessmentReasoning}</p>
-                          )}
-                          {activeVerification.reviewStatus === 'verified' && (
-                            <div className="flex flex-wrap items-center gap-2 pt-1">
-                              <button
-                                type="button"
-                                onClick={() => setActiveTab('recovery')}
-                                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#059669] hover:bg-emerald-700 rounded-lg"
-                              >
-                                Open Recovery &amp; Handshake PIN
-                                <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => setActiveTab('messages')}
-                                className="px-3 py-1.5 text-xs font-semibold text-[#0B1120] bg-white border border-emerald-300 rounded-lg hover:bg-emerald-50"
-                              >
-                                Message Counterpart
-                              </button>
-                            </div>
-                          )}
-                        </div>
-                      )}
-
-                      {/* Questions Form (when pending_answers) */}
-                      {activeVerification.reviewStatus === 'pending_answers' ? (
-                        <form onSubmit={handleSubmitAnswers} className="space-y-4">
-                          {activeVerification.questions.map((q, idx) => (
-                            <div key={idx} className="space-y-1.5">
-                              <label
-                                htmlFor={`ver-q-${idx}`}
-                                className="block text-sm font-semibold text-[#0B1120]"
-                              >
-                                Q{idx + 1}. {q}
-                              </label>
-                              <input
-                                id={`ver-q-${idx}`}
-                                type="text"
-                                required
-                                value={answersDraft[idx] || ''}
-                                onChange={(e) =>
-                                  setAnswersDraft((prev) => ({ ...prev, [idx]: e.target.value }))
-                                }
-                                placeholder="Enter your specific answer..."
-                                className="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-300 rounded-lg focus:border-[#4F46E5] focus:outline-none"
-                              />
-                            </div>
-                          ))}
-
-                          <button
-                            type="submit"
-                            disabled={verLoading}
-                            className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold text-white bg-[#4F46E5] hover:bg-[#4338CA] rounded-lg disabled:opacity-60"
-                          >
-                            {verLoading && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />}
-                            Submit Answers for AI Verification
-                          </button>
-                        </form>
-                      ) : (
-                        <div className="space-y-2.5">
-                          <h4 className="text-xs font-bold text-slate-500 uppercase tracking-wider">
-                            Submitted Verification Record
-                          </h4>
-                          {activeVerification.questions.map((q, idx) => (
-                            <div
-                              key={idx}
-                              className="p-3.5 rounded-lg border border-slate-200 bg-[#F8FAFC] text-xs space-y-1"
-                            >
-                              <p className="font-semibold text-[#0B1120]">
-                                Q{idx + 1}. {q}
-                              </p>
-                              <p className="text-slate-600">
-                                Answer: {activeVerification.submittedAnswers[idx] || '—'}
-                              </p>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </div>
+                <DashboardVerificationTab
+                  activeVerification={activeVerification}
+                  verLoading={verLoading}
+                  answersDraft={answersDraft}
+                  onChangeAnswer={(idx, val) =>
+                    setAnswersDraft((prev) => ({ ...prev, [idx]: val }))
+                  }
+                  onStartVerification={handleStartVerification}
+                  onSubmitAnswers={handleSubmitAnswers}
+                  onOpenRecoveryTab={() => setActiveTab('recovery')}
+                  onOpenMessagesTab={() => setActiveTab('messages')}
+                />
               )}
 
-              {/* TAB 3: AI DETECTIVE RE-TRACE PLAYBOOK + PRINTABLE POSTER */}
               {activeTab === 'playbook' && (
-                <div className="p-5 sm:p-6 space-y-6">
-                  <div className="p-5 rounded-xl border border-slate-200 bg-[#F8FAFC] space-y-4">
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                      <div>
-                        <p className="text-xs font-semibold text-[#4F46E5] flex items-center gap-1.5">
-                          <Compass className="w-3.5 h-3.5" aria-hidden="true" />
-                          AI Detective Re-Trace Playbook
-                        </p>
-                        <h3 className="text-base font-bold text-[#0B1120] mt-0.5">
-                          Step-by-Step Recovery Hotspots &amp; Action Plan
-                        </h3>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={handleGenerateRetracePlan}
-                        disabled={retraceLoading}
-                        className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-white bg-[#4F46E5] hover:bg-[#4338CA] rounded-lg disabled:opacity-60 whitespace-nowrap shrink-0"
-                      >
-                        {retraceLoading ? (
-                          <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
-                        ) : (
-                          <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
-                        )}
-                        {activeRetracePlan ? 'Refresh AI Plan' : 'Generate AI Re-Trace Plan'}
-                      </button>
-                    </div>
-
-                    {!activeRetracePlan ? (
-                      <p className="text-xs text-slate-600 leading-relaxed">
-                        Generate a localized recovery checklist tailored to <strong>{activeLost.itemName}</strong> last seen near <strong>{activeLost.location}, {activeLost.city}</strong>.
-                      </p>
-                    ) : (
-                      <div className="space-y-4">
-                        <div className="p-3.5 rounded-lg bg-white border border-slate-200 text-xs text-slate-700 flex items-start gap-2.5">
-                          <Clock className="w-4 h-4 text-[#4F46E5] shrink-0 mt-0.5" aria-hidden="true" />
-                          <div>
-                            <p className="font-semibold text-[#0B1120]">
-                              {activeRetracePlan.summary}
-                            </p>
-                            <p className="text-slate-500 mt-0.5">
-                              Source:{' '}
-                              {activeRetracePlan.aiSource === 'gemini-live'
-                                ? 'Gemini AI Detective'
-                                : 'Deterministic Playbook'}
-                            </p>
-                          </div>
-                        </div>
-
-                        <div>
-                          <h4 className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2.5">
-                            Priority Checkpoints &amp; Desks
-                          </h4>
-                          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                            {activeRetracePlan.hotspots.map((spot, idx) => (
-                              <div
-                                key={idx}
-                                className="p-3.5 rounded-lg border border-slate-200 bg-white flex flex-col justify-between gap-2"
-                              >
-                                <div>
-                                  <div className="flex items-center justify-between gap-2 text-[11px] mb-1">
-                                    <span
-                                      className={`font-semibold uppercase ${
-                                        spot.priority === 'high'
-                                          ? 'text-[#4F46E5]'
-                                          : 'text-slate-600'
-                                      }`}
-                                    >
-                                      {spot.priority} priority
-                                    </span>
-                                    <span className="font-mono text-slate-500">
-                                      {spot.windowHint}
-                                    </span>
-                                  </div>
-                                  <p className="text-sm font-semibold text-[#0B1120]">
-                                    {spot.place}
-                                  </p>
-                                  <p className="text-xs text-slate-600 mt-1 leading-relaxed">
-                                    {spot.reason}
-                                  </p>
-                                </div>
-                              </div>
-                            ))}
-                          </div>
-                        </div>
-
-                        <div className="space-y-2.5">
-                          <div className="flex items-center justify-between text-xs">
-                            <h4 className="font-bold text-slate-500 uppercase tracking-wider">
-                              Interactive Recovery Checklist
-                            </h4>
-                            <span className="font-mono text-slate-600 tabular-nums">
-                              {
-                                activeRetracePlan.checklist.filter(
-                                  (_, i) => checkedSteps[`${activeLost.reportId}:${i}`]
-                                ).length
-                              }
-                              /{activeRetracePlan.checklist.length} done
-                            </span>
-                          </div>
-                          <ul className="space-y-2">
-                            {activeRetracePlan.checklist.map((step, idx) => {
-                              const key = `${activeLost.reportId}:${idx}`;
-                              const isDone = Boolean(checkedSteps[key]);
-                              return (
-                                <li key={key}>
-                                  <label className="flex items-start gap-2.5 p-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 cursor-pointer">
-                                    <input
-                                      type="checkbox"
-                                      checked={isDone}
-                                      onChange={(e) =>
-                                        setCheckedSteps((prev) => ({
-                                          ...prev,
-                                          [key]: e.target.checked,
-                                        }))
-                                      }
-                                      className="mt-0.5 h-4 w-4 rounded border-slate-300 text-[#4F46E5] focus:ring-[#4F46E5]"
-                                    />
-                                    <span
-                                      className={`text-xs leading-relaxed ${
-                                        isDone ? 'line-through text-slate-400' : 'text-slate-700'
-                                      }`}
-                                    >
-                                      {step}
-                                    </span>
-                                  </label>
-                                </li>
-                              );
-                            })}
-                          </ul>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Privacy-Safe Printable Poster Generator */}
-                  <div className="border border-slate-200 rounded-xl p-5 space-y-4">
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                      <div>
-                        <p className="text-xs font-semibold text-[#059669] flex items-center gap-1.5">
-                          <Printer className="w-3.5 h-3.5" aria-hidden="true" />
-                          Privacy-Safe Printable Lost Flyer
-                        </p>
-                        <h3 className="text-base font-bold text-[#0B1120] mt-0.5">
-                          Bulletin Poster Without Exposing Personal Info
-                        </h3>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={handleDownloadPoster}
-                        className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-white bg-[#0B1120] hover:bg-slate-800 rounded-lg whitespace-nowrap shrink-0"
-                      >
-                        <Download className="w-3.5 h-3.5" aria-hidden="true" />
-                        Download Poster (.svg)
-                      </button>
-                    </div>
-
-                    <div className="p-4 rounded-xl bg-[#F8FAFC] border border-slate-200 flex flex-col sm:flex-row items-start justify-between gap-5">
-                      <div className="space-y-2 min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-2 text-xs">
-                          <span className="font-mono font-bold text-[#0B1120]">
-                            LOST ITEM NOTICE
-                          </span>
-                          <span aria-hidden="true">·</span>
-                          <span className="font-mono text-[#4F46E5]">{activeLost.reportId}</span>
-                        </div>
-                        <p className="text-lg font-bold text-[#0B1120]">{activeLost.itemName}</p>
-                        <p className="text-xs text-slate-600">
-                          {activeLost.category} · {activeLost.color || 'Color N/A'} ·{' '}
-                          {activeLost.brand || 'Unbranded'}
-                        </p>
-                        <p className="text-xs text-slate-700 leading-relaxed">
-                          {activeLost.description}
-                        </p>
-                        <p className="text-xs text-slate-500">
-                          Last seen near{' '}
-                          <strong>
-                            {activeLost.location}, {activeLost.city}
-                          </strong>{' '}
-                          on {activeLost.eventDate}
-                        </p>
-                        <p className="text-[11px] font-medium text-[#059669] pt-1">
-                          Safe for public bulletin boards — personal contact details and secret verification clues are stripped.
-                        </p>
-                      </div>
-
-                      <div className="shrink-0 bg-white border border-slate-200 rounded-lg p-2.5 text-center">
-                        <svg
-                          viewBox="0 0 21 21"
-                          className="w-24 h-24 mx-auto"
-                          role="img"
-                          aria-label={`Printable poster QR for ${activeLost.reportId}`}
-                        >
-                          {posterQrMatrix.map((row, r) =>
-                            row.map((cellOn, c) =>
-                              cellOn ? (
-                                <rect
-                                  key={`${r}-${c}`}
-                                  x={c}
-                                  y={r}
-                                  width={1}
-                                  height={1}
-                                  fill="#0B1120"
-                                />
-                              ) : null
-                            )
-                          )}
-                        </svg>
-                        <p className="font-mono text-[10px] text-slate-500 mt-1.5">
-                          Ref {activeLost.reportId}
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-                </div>
+                <DashboardPlaybookTab
+                  activeLost={activeLost}
+                  activeRetracePlan={activeRetracePlan}
+                  retraceLoading={retraceLoading}
+                  checkedSteps={checkedSteps}
+                  posterQrMatrix={posterQrMatrix}
+                  onGenerateRetracePlan={handleGenerateRetracePlan}
+                  onToggleStep={(key, checked) =>
+                    setCheckedSteps((prev) => ({ ...prev, [key]: checked }))
+                  }
+                  onDownloadPoster={handleDownloadPoster}
+                />
               )}
 
-              {/* TAB 4: 9-STAGE RECOVERY TRACKER + DUAL-PIN ESCROW */}
               {activeTab === 'recovery' && (
-                <div className="p-5 sm:p-6 space-y-6">
-                  {(() => {
-                    const recCase = activeRecoveryCase;
-                    const currentStageIdx = recCase ? getStageIndex(recCase.status) : 2;
-                    const nextStatus = recCase
-                      ? getNextRecoveryStatus(recCase.status)
-                      : 'ownership_verification_pending';
-
-                    return (
-                      <>
-                        <div className="flex flex-wrap items-center justify-between gap-4 p-4 rounded-xl bg-[#F8FAFC] border border-slate-200">
-                          <div>
-                            <p className="text-xs font-mono text-[#4F46E5] font-semibold">
-                              Case Code: {recCase?.caseCode || 'Not yet initialized'}
-                            </p>
-                            <p className="text-base font-bold text-[#0B1120] mt-0.5">
-                              {recCase
-                                ? getStageMeta(recCase.status).label
-                                : 'Potential Match Found'}
-                            </p>
-                            <p className="text-xs text-slate-600 mt-0.5">
-                              Handoff: {recCase?.handoffMethod || 'Pending ownership verification'}
-                            </p>
-                          </div>
-                          {!recCase && (
-                            <button
-                              type="button"
-                              onClick={() => createOrGetRecoveryCase(activeMatch.matchId)}
-                              className="px-4 py-2 text-xs font-semibold text-white bg-[#4F46E5] hover:bg-[#4338CA] rounded-lg"
-                            >
-                              Initialize Recovery Case
-                            </button>
-                          )}
-                        </div>
-
-                        {/* 9-Stage Visual Stepper */}
-                        <ol
-                          className="grid grid-cols-1 sm:grid-cols-3 gap-2.5"
-                          aria-label="Recovery Workflow Stages"
-                        >
-                          {RECOVERY_STAGES.map((stage, idx) => {
-                            const done = idx < currentStageIdx;
-                            const active = idx === currentStageIdx;
-                            return (
-                              <li
-                                key={stage.status}
-                                className={`p-3 rounded-lg border text-xs ${
-                                  active
-                                    ? 'bg-indigo-50/70 border-[#4F46E5] text-[#0B1120]'
-                                    : done
-                                      ? 'bg-emerald-50/70 border-emerald-200 text-emerald-950'
-                                      : 'bg-white border-slate-200 text-slate-500'
-                                }`}
-                              >
-                                <div className="flex items-center justify-between font-mono text-[11px] mb-1">
-                                  <span>0{idx + 1}.</span>
-                                  <span>{done ? 'Done' : active ? 'Current' : 'Pending'}</span>
-                                </div>
-                                <p className="font-semibold text-[#0B1120]">{stage.label}</p>
-                              </li>
-                            );
-                          })}
-                        </ol>
-
-                        {/* Dual-PIN Safe Handoff Escrow */}
-                        {recCase &&
-                          (recCase.handoffPin ||
-                            recCase.handoffPinVerified ||
-                            currentStageIdx >= 5) && (
-                            <div className="p-4 sm:p-5 rounded-xl border border-slate-200 bg-[#F8FAFC] space-y-4">
-                              <div className="flex flex-wrap items-center justify-between gap-2">
-                                <div>
-                                  <p className="text-xs font-semibold text-[#4F46E5] flex items-center gap-1.5">
-                                    <KeyRound className="w-3.5 h-3.5" aria-hidden="true" />
-                                    Dual-PIN Safe Handoff Escrow
-                                  </p>
-                                  <h4 className="text-sm font-bold text-[#0B1120] mt-0.5">
-                                    In-Person Handshake Verification
-                                  </h4>
-                                </div>
-                                {recCase.handoffPinVerified && (
-                                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#059669]">
-                                    <Check className="w-4 h-4" aria-hidden="true" />
-                                    Dual-PIN Receipt Verified
-                                  </span>
-                                )}
-                              </div>
-
-                              {recCase.handoffPinVerified ? (
-                                <div className="p-4 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-950 space-y-1">
-                                  <p className="font-bold text-sm text-[#059669]">
-                                    Safe Handoff Confirmed via One-Time PIN
-                                  </p>
-                                  <p>
-                                    Confirmed by{' '}
-                                    <strong>{recCase.handoffVerifiedBy || 'Participant'}</strong>
-                                    {recCase.handoffVerifiedAt
-                                      ? ` · ${formatRelativeDate(recCase.handoffVerifiedAt)}`
-                                      : ''}
-                                    . Both parties hold an immutable recovery audit record.
-                                  </p>
-                                </div>
-                              ) : (
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                  <div className="p-4 rounded-lg bg-white border border-slate-200 space-y-2.5">
-                                    <p className="text-xs font-semibold text-[#0B1120]">
-                                      1. Owner Handshake PIN
-                                    </p>
-                                    {recCase.handoffPin ? (
-                                      <>
-                                        <p className="text-xs text-slate-600">
-                                          Share this 6-digit code with the finder only at the physical handoff after inspecting your item.
-                                        </p>
-                                        <div className="flex items-center justify-between gap-2 p-2.5 rounded-lg bg-indigo-50 border border-indigo-200">
-                                          <span className="font-mono text-lg font-bold tracking-wider text-[#0B1120] tabular-nums">
-                                            {pinVisible ? recCase.handoffPin : '•••-•••'}
-                                          </span>
-                                          <div className="flex items-center gap-1.5">
-                                            <button
-                                              type="button"
-                                              onClick={() => setPinVisible((v) => !v)}
-                                              aria-label={
-                                                pinVisible ? 'Hide handoff PIN' : 'Reveal handoff PIN'
-                                              }
-                                              className="p-1.5 text-slate-600 hover:text-[#0B1120] rounded-md hover:bg-white/70"
-                                            >
-                                              {pinVisible ? (
-                                                <EyeOff className="w-4 h-4" aria-hidden="true" />
-                                              ) : (
-                                                <Eye className="w-4 h-4" aria-hidden="true" />
-                                              )}
-                                            </button>
-                                            <button
-                                              type="button"
-                                              onClick={() =>
-                                                handleCopyHandoffPin(recCase.handoffPin!)
-                                              }
-                                              aria-label="Copy handoff PIN"
-                                              className="p-1.5 text-slate-600 hover:text-[#0B1120] rounded-md hover:bg-white/70"
-                                            >
-                                              <Copy className="w-4 h-4" aria-hidden="true" />
-                                            </button>
-                                          </div>
-                                        </div>
-                                      </>
-                                    ) : (
-                                      <p className="text-xs text-slate-600 leading-relaxed">
-                                        The 6-digit Handshake PIN is visible only to the verified owner. Ask the owner to share it during your safe public or campus-desk meetup.
-                                      </p>
-                                    )}
-                                  </div>
-
-                                  <form
-                                    onSubmit={handleVerifyHandoffPin}
-                                    className="p-4 rounded-lg bg-white border border-slate-200 space-y-2.5"
-                                  >
-                                    <label
-                                      htmlFor="handoff-pin-input"
-                                      className="block text-xs font-semibold text-[#0B1120]"
-                                    >
-                                      2. Confirm In-Person Handoff
-                                    </label>
-                                    <p className="text-xs text-slate-600">
-                                      Enter the owner&apos;s 6-digit PIN to seal the recovery receipt and mark the item recovered.
-                                    </p>
-                                    <div className="flex items-center gap-2">
-                                      <input
-                                        id="handoff-pin-input"
-                                        type="text"
-                                        inputMode="numeric"
-                                        value={pinInput}
-                                        onChange={(e) => setPinInput(e.target.value)}
-                                        placeholder="e.g. 482-916"
-                                        maxLength={10}
-                                        aria-label="Enter 6-digit handoff PIN"
-                                        className="flex-1 min-w-0 px-3 py-2 text-sm font-mono bg-[#F8FAFC] border border-slate-300 rounded-lg focus:bg-white focus:border-[#4F46E5] focus:outline-none"
-                                      />
-                                      <button
-                                        type="submit"
-                                        disabled={verifyingPin}
-                                        className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-[#059669] hover:bg-emerald-700 rounded-lg disabled:opacity-60 whitespace-nowrap shrink-0"
-                                      >
-                                        {verifyingPin && (
-                                          <Loader2
-                                            className="w-3.5 h-3.5 animate-spin"
-                                            aria-hidden="true"
-                                          />
-                                        )}
-                                        Verify PIN
-                                      </button>
-                                    </div>
-                                  </form>
-                                </div>
-                              )}
-                            </div>
-                          )}
-
-                        {/* Advance Workflow Control */}
-                        {nextStatus && (() => {
-                          const requiresVerificationFirst =
-                            activeMatch.verificationStatus !== 'verified' &&
-                            (recCase?.status === 'ownership_verification_pending' ||
-                              nextStatus === 'verification_under_review' ||
-                              nextStatus === 'ownership_verified' ||
-                              nextStatus === 'recovery_arranged' ||
-                              nextStatus === 'item_recovered' ||
-                              nextStatus === 'case_closed');
-                          return (
-                            <div className="p-4 rounded-xl border border-slate-200 bg-white space-y-3">
-                              <h4 className="text-sm font-bold text-[#0B1120]">
-                                Advance Case to: {getStageMeta(nextStatus).label}
-                              </h4>
-                              {requiresVerificationFirst ? (
-                                <div className="p-3 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-950 flex items-center justify-between gap-3">
-                                  <span>
-                                    Complete and pass <strong>Ownership Verification</strong> before advancing this case to the next stage.
-                                  </span>
-                                  <button
-                                    type="button"
-                                    onClick={() => setActiveTab('verification')}
-                                    className="px-3 py-1.5 text-xs font-semibold text-amber-950 bg-white border border-amber-300 hover:bg-amber-100 rounded-lg shrink-0"
-                                  >
-                                    Go to Verification
-                                  </button>
-                                </div>
-                              ) : (
-                                <>
-                                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                    <input
-                                      type="text"
-                                      value={recoveryNote}
-                                      onChange={(e) => setRecoveryNote(e.target.value)}
-                                      placeholder="Add handoff note or confirmation detail..."
-                                      aria-label="Recovery timeline note"
-                                      className="px-3.5 py-2 text-sm border border-slate-300 rounded-lg focus:border-[#4F46E5] focus:outline-none"
-                                    />
-                                    <input
-                                      type="text"
-                                      value={handoffMethodDraft}
-                                      onChange={(e) => setHandoffMethodDraft(e.target.value)}
-                                      placeholder="Safe handoff location (e.g., Campus Security Desk)"
-                                      aria-label="Safe handoff method"
-                                      className="px-3.5 py-2 text-sm border border-slate-300 rounded-lg focus:border-[#4F46E5] focus:outline-none"
-                                    />
-                                  </div>
-                                  <button
-                                    type="button"
-                                    onClick={handleAdvanceRecovery}
-                                    disabled={advancing}
-                                    className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-white bg-[#0B1120] hover:bg-slate-800 rounded-lg disabled:opacity-60"
-                                  >
-                                    {advancing && (
-                                      <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
-                                    )}
-                                    Confirm &amp; Advance to {getStageMeta(nextStatus).label}
-                                  </button>
-                                </>
-                              )}
-                            </div>
-                          );
-                        })()}
-
-                        {/* Case Audit Timeline */}
-                        {recCase && recCase.timeline.length > 0 && (
-                          <div>
-                            <h4 className="text-sm font-bold text-[#0B1120] mb-3">
-                              Case Audit Timeline
-                            </h4>
-                            <div className="space-y-2.5">
-                              {[...recCase.timeline].reverse().map((evt) => (
-                                <div
-                                  key={evt.id}
-                                  className="p-3.5 rounded-lg border border-slate-200 bg-[#F8FAFC] flex flex-col sm:flex-row sm:items-center justify-between gap-2"
-                                >
-                                  <div>
-                                    <p className="text-sm font-semibold text-[#0B1120]">
-                                      {evt.title}
-                                    </p>
-                                    <p className="text-xs text-slate-600 mt-0.5">
-                                      {evt.description}
-                                    </p>
-                                  </div>
-                                  <div className="text-xs text-slate-500 sm:text-right shrink-0">
-                                    <p className="font-medium text-slate-700">{evt.actor}</p>
-                                    <p className="font-mono">{formatRelativeDate(evt.timestamp)}</p>
-                                  </div>
-                                </div>
-                              ))}
-                            </div>
-                          </div>
-                        )}
-                      </>
-                    );
-                  })()}
-                </div>
+                <DashboardRecoveryTab
+                  activeMatch={activeMatch}
+                  recCase={activeRecoveryCase}
+                  pinVisible={pinVisible}
+                  pinInput={pinInput}
+                  verifyingPin={verifyingPin}
+                  recoveryNote={recoveryNote}
+                  handoffMethodDraft={handoffMethodDraft}
+                  advancing={advancing}
+                  onTogglePinVisible={() => setPinVisible((v) => !v)}
+                  onCopyHandoffPin={handleCopyHandoffPin}
+                  onPinInputChange={setPinInput}
+                  onVerifyHandoffPin={handleVerifyHandoffPin}
+                  onCreateOrGetCase={createOrGetRecoveryCase}
+                  onRecoveryNoteChange={setRecoveryNote}
+                  onHandoffMethodChange={setHandoffMethodDraft}
+                  onAdvanceRecovery={handleAdvanceRecovery}
+                  onGoToVerification={() => setActiveTab('verification')}
+                />
               )}
 
-              {/* TAB 5: SECURE MATCH-SPECIFIC MESSAGING */}
               {activeTab === 'messages' && (
-                <div className="p-5 sm:p-6 space-y-4">
-                  <div className="p-3.5 rounded-lg bg-[#F8FAFC] border border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
-                    <span className="flex items-center gap-2">
-                      <MessageSquare className="w-4 h-4 text-[#4F46E5]" aria-hidden="true" />
-                      Privacy-safe channel for <strong>{activeMatch.investigationId}</strong>. Personal contact info stays hidden.
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const otherId =
-                          activeMatch.lostOwnerId === currentUser.userId
-                            ? activeMatch.foundOwnerId
-                            : activeMatch.lostOwnerId;
-                        blockUser(otherId);
-                      }}
-                      className="inline-flex items-center gap-1 text-red-700 hover:underline font-medium"
-                    >
-                      <UserX className="w-3.5 h-3.5" aria-hidden="true" />
-                      Block Counterpart
-                    </button>
-                  </div>
-
-                  <div className="space-y-3 max-h-[320px] overflow-y-auto pr-1">
-                    {activeMessages.length === 0 ? (
-                      <div className="p-8 text-center text-sm text-slate-500 border border-dashed border-slate-200 rounded-xl">
-                        No messages yet. Coordinate a safe public or campus-desk pickup here once ownership is verified.
-                      </div>
-                    ) : (
-                      activeMessages.map((msg) => {
-                        const mine = msg.senderId === currentUser.userId;
-                        return (
-                          <div
-                            key={msg.messageId}
-                            className={`p-3.5 rounded-xl border ${
-                              mine
-                                ? 'bg-indigo-50/70 border-indigo-200 ml-8'
-                                : 'bg-white border-slate-200 mr-8'
-                            }`}
-                          >
-                            <div className="flex items-center justify-between gap-2 text-xs mb-1">
-                              <span className="font-semibold text-[#0B1120]">{msg.senderName}</span>
-                              <div className="flex items-center gap-3 text-slate-500">
-                                <span className="font-mono">{formatRelativeDate(msg.createdAt)}</span>
-                                {!mine && !msg.flagged && (
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      flagMessage(msg.messageId, 'Reported from secure match chat.')
-                                    }
-                                    className="inline-flex items-center gap-1 text-amber-700 hover:underline"
-                                  >
-                                    <Flag className="w-3 h-3" aria-hidden="true" />
-                                    Report
-                                  </button>
-                                )}
-                                {msg.flagged && (
-                                  <span className="text-amber-700 font-medium inline-flex items-center gap-1">
-                                    <AlertTriangle className="w-3 h-3" aria-hidden="true" />
-                                    Flagged
-                                  </span>
-                                )}
-                              </div>
-                            </div>
-                            <p className="text-sm text-slate-800">{msg.body}</p>
-                          </div>
-                        );
-                      })
-                    )}
-                  </div>
-
-                  {/* Quick Safe Handoff Templates */}
-                  <div className="flex flex-wrap gap-1.5">
-                    {QUICK_MESSAGE_TEMPLATES.map((tpl) => (
-                      <button
-                        key={tpl}
-                        type="button"
-                        onClick={() => setMessageInput(tpl)}
-                        className="px-2.5 py-1 text-[11px] font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-md transition-colors text-left"
-                      >
-                        {tpl}
-                      </button>
-                    ))}
-                  </div>
-
-                  <form onSubmit={handleSendMessage} className="flex items-center gap-2.5">
-                    <input
-                      type="text"
-                      value={messageInput}
-                      onChange={(e) => setMessageInput(e.target.value)}
-                      maxLength={1000}
-                      placeholder="Write a privacy-safe handoff message..."
-                      aria-label="Message body"
-                      className="flex-1 px-4 py-2.5 text-sm bg-white border border-slate-300 rounded-lg focus:border-[#4F46E5] focus:outline-none"
-                    />
-                    <button
-                      type="submit"
-                      className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-[#4F46E5] hover:bg-[#4338CA] rounded-lg whitespace-nowrap shrink-0"
-                    >
-                      <Send className="w-4 h-4" aria-hidden="true" />
-                      Send
-                    </button>
-                  </form>
-                </div>
+                <DashboardMessagesTab
+                  activeMatch={activeMatch}
+                  currentUserId={currentUser.userId}
+                  activeMessages={activeMessages}
+                  messageInput={messageInput}
+                  quickTemplates={QUICK_MESSAGE_TEMPLATES}
+                  onMessageInputChange={setMessageInput}
+                  onSendMessage={handleSendMessage}
+                  onFlagMessage={flagMessage}
+                  onBlockCounterpart={blockUser}
+                />
               )}
             </>
           )}

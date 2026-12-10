@@ -9,7 +9,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { useFindIt } from '../context/FindItContext';
-import { buildQrMatrix, buildSmartTagSvgString } from '../lib/detectiveExtras';
+import { buildQrMatrix, buildSmartTagSvgString, downloadSvgFile } from '../lib/detectiveExtras';
 import { ITEM_CATEGORIES, type ItemCategory } from '../types/findit';
 
 function SmartTagQrPreview({ tagCode }: { tagCode: string }) {
@@ -128,15 +128,7 @@ export function SmartTagsVault() {
       ownerAlias: tag.ownerAlias,
       rewardNote: tag.rewardNote,
     });
-    const blob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `findit-tag-${tag.tagCode.toLowerCase()}.svg`;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    URL.revokeObjectURL(url);
+    downloadSvgFile(svg, `findit-tag-${tag.tagCode.toLowerCase()}.svg`);
     showToast('info', `Downloaded printable Safe-Return tag (${tag.tagCode}.svg).`);
   };
 
