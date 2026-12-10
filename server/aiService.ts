@@ -59,6 +59,201 @@ export function isSafeStoredImageUrl(url: unknown): url is string {
   return parseDataUrlImage(url) !== null;
 }
 
+const KNOWN_BRANDS: Array<{ pattern: RegExp; label: string }> = [
+  { pattern: /\b(apple|iphone|ipad|macbook|airpods?|apple\s*watch)\b/i, label: 'Apple' },
+  { pattern: /\b(samsung|galaxy)\b/i, label: 'Samsung' },
+  { pattern: /\bsony\b/i, label: 'Sony' },
+  { pattern: /\bbose\b/i, label: 'Bose' },
+  { pattern: /\bsennheiser\b/i, label: 'Sennheiser' },
+  { pattern: /\bjbl\b/i, label: 'JBL' },
+  { pattern: /\bbeats\b/i, label: 'Beats' },
+  { pattern: /\banker\b/i, label: 'Anker' },
+  { pattern: /\b(google\s*pixel|pixel\s*buds?|pixel\s*watch|pixel\s*\d+)\b/i, label: 'Google' },
+  { pattern: /\b(microsoft|surface)\b/i, label: 'Microsoft' },
+  { pattern: /\bdell\b/i, label: 'Dell' },
+  { pattern: /\b(lenovo|thinkpad)\b/i, label: 'Lenovo' },
+  { pattern: /\basus\b/i, label: 'Asus' },
+  { pattern: /\bacer\b/i, label: 'Acer' },
+  { pattern: /\bcanon\b/i, label: 'Canon' },
+  { pattern: /\bnikon\b/i, label: 'Nikon' },
+  { pattern: /\bfujifilm\b/i, label: 'Fujifilm' },
+  { pattern: /\bgopro\b/i, label: 'GoPro' },
+  { pattern: /\b(nintendo|switch)\b/i, label: 'Nintendo' },
+  { pattern: /\bgarmin\b/i, label: 'Garmin' },
+  { pattern: /\bfitbit\b/i, label: 'Fitbit' },
+  { pattern: /\bkindle\b/i, label: 'Amazon Kindle' },
+  { pattern: /\bbellroy\b/i, label: 'Bellroy' },
+  { pattern: /\bherschel\b/i, label: 'Herschel' },
+  { pattern: /\bpatagonia\b/i, label: 'Patagonia' },
+  { pattern: /\b(the\s+)?north\s*face\b/i, label: 'The North Face' },
+  { pattern: /\bfj[aä]llr[aä]ven\b/i, label: 'Fjallraven' },
+  { pattern: /\bjansport\b/i, label: 'JanSport' },
+  { pattern: /\bosprey\b/i, label: 'Osprey' },
+  { pattern: /\btumi\b/i, label: 'Tumi' },
+  { pattern: /\bsamsonite\b/i, label: 'Samsonite' },
+  { pattern: /\bcoach\b/i, label: 'Coach' },
+  { pattern: /\bfossil\b/i, label: 'Fossil' },
+  { pattern: /\bpeak\s*design\b/i, label: 'Peak Design' },
+  { pattern: /\bnike\b/i, label: 'Nike' },
+  { pattern: /\badidas\b/i, label: 'Adidas' },
+  { pattern: /\blululemon\b/i, label: 'Lululemon' },
+  { pattern: /\buniqlo\b/i, label: 'Uniqlo' },
+  { pattern: /\blevi'?s\b/i, label: "Levi's" },
+  { pattern: /\bhydro\s*flask\b/i, label: 'Hydro Flask' },
+  { pattern: /\byeti\b/i, label: 'YETI' },
+  { pattern: /\bstanley\b/i, label: 'Stanley' },
+  { pattern: /\bnalgene\b/i, label: 'Nalgene' },
+  { pattern: /\bowala\b/i, label: 'Owala' },
+  { pattern: /\bcontigo\b/i, label: 'Contigo' },
+  { pattern: /\bray[-\s]?ban\b/i, label: 'Ray-Ban' },
+  { pattern: /\boakley\b/i, label: 'Oakley' },
+  { pattern: /\bwarby\s*parker\b/i, label: 'Warby Parker' },
+  { pattern: /\bseiko\b/i, label: 'Seiko' },
+  { pattern: /\bcasio\b/i, label: 'Casio' },
+  { pattern: /\btissot\b/i, label: 'Tissot' },
+  { pattern: /\bswatch\b/i, label: 'Swatch' },
+  { pattern: /\bmoleskine\b/i, label: 'Moleskine' },
+  { pattern: /\btoyota\b/i, label: 'Toyota' },
+  { pattern: /\bhonda\b/i, label: 'Honda' },
+  { pattern: /\bsubaru\b/i, label: 'Subaru' },
+  { pattern: /\btesla\b/i, label: 'Tesla' },
+  { pattern: /\bford\b/i, label: 'Ford' },
+  { pattern: /\bbmw\b/i, label: 'BMW' },
+  { pattern: /\bmazda\b/i, label: 'Mazda' },
+];
+
+const COLOR_PATTERNS: Array<{ pattern: RegExp; label: string }> = [
+  { pattern: /\bmatte\s+black\b/i, label: 'Matte Black' },
+  { pattern: /\bjet\s+black\b/i, label: 'Jet Black' },
+  { pattern: /\bdark\s+brown\b/i, label: 'Dark Brown' },
+  { pattern: /\bespresso\s+brown\b/i, label: 'Espresso Brown' },
+  { pattern: /\bnavy\s+blue\b/i, label: 'Navy Blue' },
+  { pattern: /\bcobalt\s+blue\b/i, label: 'Cobalt Blue' },
+  { pattern: /\bmidnight\s+blue\b/i, label: 'Midnight Blue' },
+  { pattern: /\blight\s+blue\b/i, label: 'Light Blue' },
+  { pattern: /\bsky\s+blue\b/i, label: 'Sky Blue' },
+  { pattern: /\bspace\s+gr[ae]y\b/i, label: 'Space Gray' },
+  { pattern: /\bslate\s+gr[ae]y\b/i, label: 'Slate Gray' },
+  { pattern: /\bdark\s+gr[ae]y\b/i, label: 'Dark Gray' },
+  { pattern: /\brose\s+gold\b/i, label: 'Rose Gold' },
+  { pattern: /\bforest\s+green\b/i, label: 'Forest Green' },
+  { pattern: /\bolive\s+green\b/i, label: 'Olive Green' },
+  { pattern: /\bdark\s+green\b/i, label: 'Dark Green' },
+  { pattern: /\bemerald\s+green\b/i, label: 'Emerald Green' },
+  { pattern: /\boff[-\s]?white\b/i, label: 'Off-White' },
+  { pattern: /\bcharcoal\b/i, label: 'Charcoal' },
+  { pattern: /\bburgundy\b/i, label: 'Burgundy' },
+  { pattern: /\bmaroon\b/i, label: 'Maroon' },
+  { pattern: /\bcrimson\b/i, label: 'Crimson' },
+  { pattern: /\bturquoise\b/i, label: 'Turquoise' },
+  { pattern: /\bteal\b/i, label: 'Teal' },
+  { pattern: /\bnavy\b/i, label: 'Navy' },
+  { pattern: /\bblack\b/i, label: 'Black' },
+  { pattern: /\bblue\b/i, label: 'Blue' },
+  { pattern: /\bwhite\b/i, label: 'White' },
+  { pattern: /\bsilver\b/i, label: 'Silver' },
+  { pattern: /\bgr[ae]y\b/i, label: 'Gray' },
+  { pattern: /\bred\b/i, label: 'Red' },
+  { pattern: /\bbrown\b/i, label: 'Brown' },
+  { pattern: /\bgreen\b/i, label: 'Green' },
+  { pattern: /\bgold\b/i, label: 'Gold' },
+  { pattern: /\bpurple\b/i, label: 'Purple' },
+  { pattern: /\bviolet\b/i, label: 'Violet' },
+  { pattern: /\bpink\b/i, label: 'Pink' },
+  { pattern: /\borange\b/i, label: 'Orange' },
+  { pattern: /\byellow\b/i, label: 'Yellow' },
+  { pattern: /\bbeige\b/i, label: 'Beige' },
+  { pattern: /\btan\b/i, label: 'Tan' },
+  { pattern: /\bcream\b/i, label: 'Cream' },
+  { pattern: /\bivory\b/i, label: 'Ivory' },
+];
+
+const TRAIT_CUE_REGEX =
+  /\b(sticker|scratch(?:ed|es)?|dent(?:ed|s)?|crack(?:ed|s)?|scuff(?:ed|s)?|engrav(?:ed|ing)|initial(?:s)?|monogram|stamp(?:ed)?|keychain|carabiner|charm|lanyard|zipper|strap|buckle|case|cover|sleeve|patch|worn|faded|stain(?:ed)?|logo|badge|tag|leather|nylon|canvas|stainless|insulated|matte|pebbled|mesh|velcro|hinge|loop|lid|cap|handle)\b/i;
+
+function extractBrandFromText(rawText: string): string {
+  for (const entry of KNOWN_BRANDS) {
+    if (entry.pattern.test(rawText)) {
+      return entry.label;
+    }
+  }
+  const explicitMatch = rawText.match(
+    /\b(?:brand(?:\s+is)?|made\s+by)\s*[:\-]?\s*([A-Z][A-Za-z0-9'&-]{1,28}(?:\s+[A-Z][A-Za-z0-9'&-]{1,20})?)/
+  );
+  if (explicitMatch?.[1]) {
+    return explicitMatch[1].trim();
+  }
+  return '';
+}
+
+function extractColorFromText(rawText: string): string {
+  for (const entry of COLOR_PATTERNS) {
+    if (entry.pattern.test(rawText)) {
+      return entry.label;
+    }
+  }
+  return '';
+}
+
+function extractDistinguishingCharacteristics(itemName: string, description: string): string {
+  const cleaned = `${description || ''}`.replace(/\s+/g, ' ').trim();
+  if (!cleaned) return '';
+
+  // Split into sentences or clause segments and collect phrases describing physical cues
+  const clauses = cleaned
+    .split(/(?<=[.!?])\s+|;\s+|\s+with\s+(?=a\s+|an\s+|two\s+|three\s+|multiple\s+|small\s+|large\s+|worn\s+|scratched\s+|cracked\s+|silver\s+|gold\s+|brass\s+|red\s+|blue\s+|white\s+|black\s+)/i)
+    .map((part) => part.trim())
+    .filter((part) => part.length >= 4);
+
+  const traitClauses = clauses.filter((c) => TRAIT_CUE_REGEX.test(c));
+  if (traitClauses.length > 0) {
+    const joined = traitClauses.join('; ').replace(/\s+/g, ' ').trim();
+    return joined.slice(0, 260);
+  }
+
+  // Extract "with ..." modifier phrase if present
+  const withPhrase = cleaned.match(/\b(?:with|featuring|has|having)\s+([^.;!?]{6,160})/i);
+  if (withPhrase?.[1]) {
+    return withPhrase[1].trim().slice(0, 220);
+  }
+
+  // Clean concise fallback derived from description (never empty when description exists)
+  const fallback = cleaned
+    .replace(/^(i\s+)?(lost|found|left|misplaced|dropped)\s+(my|a|an|the)\s+/i, '')
+    .trim();
+  return (fallback || itemName).slice(0, 180);
+}
+
+function inferCategoryFromText(combinedLower: string, fallbackCategory?: string): ItemCategory {
+  if (/(laptop|phone|iphone|android|earbud|airpod|tablet|ipad|charger|camera|headphone|smartwatch|kindle|switch|speaker|usb|power\s*bank)/i.test(combinedLower)) {
+    return 'Electronics';
+  }
+  if (/(backpack|rucksack|bag|wallet|purse|luggage|suitcase|briefcase|pouch|tote|duffel|messenger|satchel)/i.test(combinedLower)) {
+    return 'Bags and wallets';
+  }
+  if (/(passport|driver'?s?\s*license|id\s*card|student\s*id|badge|visa|certificate|document)/i.test(combinedLower)) {
+    return 'Documents and IDs';
+  }
+  if (/(jacket|coat|hoodie|scarf|hat|beanie|sweater|cardigan|shoe|sneaker|glove|shirt|jeans|vest)/i.test(combinedLower)) {
+    return 'Clothing';
+  }
+  if (/(ring|necklace|bracelet|earring|pendant|locket|watch|brooch|anklet)/i.test(combinedLower)) {
+    return 'Jewelry';
+  }
+  if (/(key|keys|keychain|key\s*fob|car\s*key|house\s*key|lanyard)/i.test(combinedLower)) {
+    return 'Keys';
+  }
+  if (/(book|notebook|textbook|journal|pen|binder|folder|planner|sketchbook)/i.test(combinedLower)) {
+    return 'Books and stationery';
+  }
+  if (/(bottle|flask|tumbler|thermos|glasses|sunglasses|eyeglasses|umbrella|water\s*bottle)/i.test(combinedLower)) {
+    return 'Accessories';
+  }
+  return ITEM_CATEGORIES.includes(fallbackCategory as ItemCategory)
+    ? (fallbackCategory as ItemCategory)
+    : 'Other';
+}
+
 export function deterministicItemAnalysis(body: {
   itemName?: string;
   description?: string;
@@ -66,46 +261,28 @@ export function deterministicItemAnalysis(body: {
   brand?: string;
   color?: string;
 }) {
-  const combined = `${body.itemName ?? ''} ${body.description ?? ''}`.toLowerCase();
-  const colors = ['black', 'blue', 'white', 'silver', 'gray', 'red', 'brown', 'green', 'gold', 'navy'];
-  const detectedColor = body.color?.trim() || colors.find((c) => combined.includes(c)) || '';
+  const rawCombined = `${body.itemName ?? ''} ${body.description ?? ''}`.trim();
+  const combinedLower = rawCombined.toLowerCase();
 
-  let suggestedCategory: ItemCategory =
-    ITEM_CATEGORIES.includes(body.category as ItemCategory)
-      ? (body.category as ItemCategory)
-      : 'Other';
-
-  if (suggestedCategory === 'Other') {
-    if (/(laptop|phone|earbud|airpod|tablet|charger|camera|headphone)/i.test(combined)) {
-      suggestedCategory = 'Electronics';
-    } else if (/(backpack|bag|wallet|purse|luggage|briefcase|pouch)/i.test(combined)) {
-      suggestedCategory = 'Bags and wallets';
-    } else if (/(passport|license|id card|badge|document)/i.test(combined)) {
-      suggestedCategory = 'Documents and IDs';
-    } else if (/(jacket|coat|hoodie|scarf|hat|sweater|shoe)/i.test(combined)) {
-      suggestedCategory = 'Clothing';
-    } else if (/(ring|necklace|bracelet|watch|earring)/i.test(combined)) {
-      suggestedCategory = 'Jewelry';
-    } else if (/(key|keychain|fob)/i.test(combined)) {
-      suggestedCategory = 'Keys';
-    } else if (/(book|notebook|textbook|pen|binder)/i.test(combined)) {
-      suggestedCategory = 'Books and stationery';
-    } else if (/(bottle|glasses|sunglasses|umbrella|flask)/i.test(combined)) {
-      suggestedCategory = 'Accessories';
-    }
-  }
+  const detectedBrand = body.brand?.trim() || extractBrandFromText(rawCombined);
+  const detectedColor = body.color?.trim() || extractColorFromText(rawCombined);
+  const suggestedCategory = inferCategoryFromText(combinedLower, body.category);
+  const characteristics = extractDistinguishingCharacteristics(
+    body.itemName ?? '',
+    body.description ?? ''
+  );
 
   const tags = Array.from(
-    new Set(tokenize(`${body.itemName ?? ''} ${body.description ?? ''} ${detectedColor} ${body.brand ?? ''}`))
+    new Set(tokenize(`${rawCombined} ${detectedColor} ${detectedBrand}`))
   ).slice(0, 8);
 
   return {
     suggestedCategory,
-    brand: body.brand?.trim() || '',
-    color: detectedColor ? detectedColor.charAt(0).toUpperCase() + detectedColor.slice(1) : '',
+    brand: detectedBrand,
+    color: detectedColor,
     visualTags: tags,
-    distinguishingCharacteristics: body.description?.slice(0, 140) || '',
-    summary: `${detectedColor ? `${detectedColor} ` : ''}${body.itemName || 'Reported item'} (${suggestedCategory}) indexed for automated cross-matching.`.trim(),
+    distinguishingCharacteristics: characteristics,
+    summary: `${detectedColor ? `${detectedColor} ` : ''}${detectedBrand ? `${detectedBrand} ` : ''}${body.itemName || 'Reported item'} (${suggestedCategory}) indexed for automated cross-matching.`.trim(),
     aiSource: 'deterministic-fallback' as const,
   };
 }
@@ -118,20 +295,28 @@ export async function analyzeItemService(body: {
   color?: string;
   imageDataUrl?: string;
 }) {
+  const deterministic = deterministicItemAnalysis(body);
   const ai = createGeminiClient();
   if (!ai) {
-    return deterministicItemAnalysis(body);
+    return deterministic;
   }
 
   try {
     const parsedImage = parseDataUrlImage(body.imageDataUrl);
     const textPrompt = `Analyze this lost/found item report and extract structured attributes for a lost-and-found matching engine.
+Even when no photo is attached, carefully parse the item name and text description to extract:
+- suggestedCategory (must be one of: ${ITEM_CATEGORIES.join(', ')})
+- brand (manufacturer/brand mentioned in text or visible in image; empty string only if truly unmentioned)
+- color (primary color or finish mentioned in text or visible in image, e.g. "Matte Black", "Cobalt Blue", "Dark Brown")
+- distinguishingCharacteristics (concise comma- or semicolon-separated physical traits, markings, stickers, material, wear, case, or accessories mentioned in text or visible in image)
+- visualTags (up to 8 lowercase keywords)
+- summary (1 concise factual sentence)
+
 Item Name: ${String(body.itemName || '').slice(0, 140)}
 User Selected Category: ${String(body.category || 'Other').slice(0, 60)}
-Brand: ${String(body.brand || '').slice(0, 100)}
-Color: ${String(body.color || '').slice(0, 60)}
+User Entered Brand: ${String(body.brand || '').slice(0, 100)}
+User Entered Color: ${String(body.color || '').slice(0, 60)}
 Description: ${body.description.slice(0, 2000)}
-Allowed categories: ${ITEM_CATEGORIES.join(', ')}.
 Return concise factual attributes without inventing serial numbers or private personal info.`;
 
     const parts: Array<{ text: string } | { inlineData: { mimeType: string; data: string } }> = [];
@@ -155,7 +340,14 @@ Return concise factual attributes without inventing serial numbers or private pe
             distinguishingCharacteristics: { type: Type.STRING },
             summary: { type: Type.STRING },
           },
-          required: ['suggestedCategory', 'visualTags', 'summary'],
+          required: [
+            'suggestedCategory',
+            'brand',
+            'color',
+            'visualTags',
+            'distinguishingCharacteristics',
+            'summary',
+          ],
         },
       },
     });
@@ -163,22 +355,36 @@ Return concise factual attributes without inventing serial numbers or private pe
     const parsed = JSON.parse((response.text ?? '{}').trim());
     const validCat = ITEM_CATEGORIES.includes(parsed.suggestedCategory as ItemCategory)
       ? (parsed.suggestedCategory as ItemCategory)
-      : deterministicItemAnalysis(body).suggestedCategory;
+      : deterministic.suggestedCategory;
+
+    const cleanGeminiField = (val: unknown) => {
+      const s = typeof val === 'string' ? val.trim() : '';
+      return /^(none|n\/a|unknown|unbranded|unspecified)$/i.test(s) ? '' : s;
+    };
+
+    const resolvedBrand =
+      cleanGeminiField(parsed.brand) || body.brand?.trim() || deterministic.brand;
+    const resolvedColor =
+      cleanGeminiField(parsed.color) || body.color?.trim() || deterministic.color;
+    const resolvedTraits =
+      cleanGeminiField(parsed.distinguishingCharacteristics) ||
+      deterministic.distinguishingCharacteristics;
 
     return {
       suggestedCategory: validCat,
-      brand: String(parsed.brand || body.brand || '').slice(0, 100),
-      color: String(parsed.color || body.color || '').slice(0, 60),
-      visualTags: Array.isArray(parsed.visualTags)
-        ? parsed.visualTags.map((t: unknown) => String(t).slice(0, 40)).slice(0, 10)
-        : [],
-      distinguishingCharacteristics: String(parsed.distinguishingCharacteristics || '').slice(0, 400),
-      summary: String(parsed.summary || '').slice(0, 500),
+      brand: resolvedBrand.slice(0, 100),
+      color: resolvedColor.slice(0, 60),
+      visualTags:
+        Array.isArray(parsed.visualTags) && parsed.visualTags.length > 0
+          ? parsed.visualTags.map((t: unknown) => String(t).slice(0, 40)).slice(0, 10)
+          : deterministic.visualTags,
+      distinguishingCharacteristics: resolvedTraits.slice(0, 400),
+      summary: String(parsed.summary || deterministic.summary).slice(0, 500),
       aiSource: 'gemini-live' as const,
     };
   } catch (err) {
     console.error('Gemini analyze-item fallback triggered:', err instanceof Error ? err.message : err);
-    return deterministicItemAnalysis(body);
+    return deterministic;
   }
 }
 

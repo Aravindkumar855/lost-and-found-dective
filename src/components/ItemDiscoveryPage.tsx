@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { motion } from 'motion/react';
 import {
   ArrowRight,
   Calendar,
@@ -10,6 +11,7 @@ import {
 import { useFindIt } from '../context/FindItContext';
 import { ITEM_CATEGORIES, type ItemCategory } from '../types/findit';
 import { CardSkeletonGrid, EmptyState, ImageWithFallback } from './ui/DesignSystem';
+import { EXPO_EASE, SMOOTH_SPRING } from './ui/MotionPrimitives';
 
 type SortOption = 'newest' | 'oldest' | 'highest_match' | 'event_date';
 
@@ -186,23 +188,32 @@ export function ItemDiscoveryPage() {
                   label: `Lost (${allPublicReports.filter((r) => r.reportType === 'lost').length})`,
                 },
               ] as const
-            ).map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => {
-                  setTypeFilter(tab.id);
-                  setDiscoverTypeFilter(tab.id);
-                }}
-                className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
-                  typeFilter === tab.id
-                    ? 'bg-white text-[#0B1120] shadow-xs font-semibold'
-                    : 'text-slate-600 hover:text-[#0B1120]'
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
+            ).map((tab) => {
+              const active = typeFilter === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => {
+                    setTypeFilter(tab.id);
+                    setDiscoverTypeFilter(tab.id);
+                  }}
+                  className={`relative px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
+                    active ? 'text-[#0B1120] font-semibold' : 'text-slate-600 hover:text-[#0B1120]'
+                  }`}
+                >
+                  {active && (
+                    <motion.span
+                      layoutId="discover-type-pill"
+                      transition={{ type: 'spring', ...SMOOTH_SPRING }}
+                      className="absolute inset-0 bg-white rounded-md shadow-xs"
+                      aria-hidden="true"
+                    />
+                  )}
+                  <span className="relative z-10">{tab.label}</span>
+                </button>
+              );
+            })}
           </div>
         </div>
 
@@ -314,12 +325,15 @@ export function ItemDiscoveryPage() {
         />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {filteredReports.map((item) => {
+          {filteredReports.map((item, idx) => {
             const topMatch = matchScoreByReportId.get(item.reportId);
             return (
-              <article
+              <motion.article
                 key={item.reportId}
-                className="surface-card surface-card-interactive overflow-hidden flex flex-col"
+                initial={{ opacity: 0, y: 16 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.35, delay: Math.min(idx * 0.04, 0.24), ease: EXPO_EASE }}
+                className="group surface-card surface-card-interactive overflow-hidden flex flex-col"
               >
                 <button
                   type="button"
@@ -331,7 +345,7 @@ export function ItemDiscoveryPage() {
                       src={item.imageUrls[0]}
                       alt={`${item.itemName} (${item.reportType} report)`}
                       category={item.category}
-                      className="w-full h-full object-cover"
+                      className="w-full h-full object-cover kinetic-img"
                     />
                   </div>
                   <div className="p-5 flex-1 flex flex-col w-full">
@@ -353,7 +367,7 @@ export function ItemDiscoveryPage() {
                       )}
                     </div>
 
-                    <h2 className="text-base font-bold text-[#0B1120] mb-1.5 leading-snug">
+                    <h2 className="text-base font-bold text-[#0B1120] mb-1.5 leading-snug group-hover:text-[#4F46E5] transition-colors">
                       {item.itemName}
                     </h2>
                     <p className="text-sm text-slate-600 line-clamp-2 mb-4 flex-1">
@@ -386,12 +400,12 @@ export function ItemDiscoveryPage() {
                       )}
                       <span className="inline-flex items-center gap-1 font-semibold text-[#0B1120] whitespace-nowrap shrink-0">
                         View Details
-                        <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                        <ArrowRight className="w-3.5 h-3.5 kinetic-arrow" aria-hidden="true" />
                       </span>
                     </div>
                   </div>
                 </button>
-              </article>
+              </motion.article>
             );
           })}
         </div>

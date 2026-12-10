@@ -26,6 +26,7 @@ import {
   computeBoundsLiteral,
   computeMapCenter,
   DEFAULT_MAP_CENTER,
+  formatApproxZoneCoords,
   isValidCoordinate,
   type LatLngPoint,
 } from '../lib/mapUtils';
@@ -656,8 +657,8 @@ export function LocationMapExplorer() {
                         {infoReport.location}, {infoReport.city}
                       </p>
                       <p className="text-[11px] font-mono text-slate-500">
-                        {infoReport.eventDate} · {infoReport.approxLat.toFixed(4)},{' '}
-                        {infoReport.approxLng.toFixed(4)}
+                        {infoReport.eventDate} ·{' '}
+                        {formatApproxZoneCoords(infoReport.approxLat, infoReport.approxLng)}
                       </p>
                       <button
                         type="button"
@@ -690,7 +691,7 @@ export function LocationMapExplorer() {
                 <Navigation className="w-3.5 h-3.5 text-[#4F46E5] shrink-0" aria-hidden="true" />
                 <strong>Searched place:</strong> {searchedPlace.formattedAddress} (
                 <span className="font-mono">
-                  {searchedPlace.lat.toFixed(4)}, {searchedPlace.lng.toFixed(4)}
+                  {formatApproxZoneCoords(searchedPlace.lat, searchedPlace.lng)}
                 </span>
                 )
               </span>
@@ -720,8 +721,8 @@ export function LocationMapExplorer() {
                   {selectedReport.location}, {selectedReport.city}
                 </p>
                 <p className="text-xs font-mono text-slate-500 mt-1">
-                  Approx: {selectedReport.approxLat.toFixed(4)}, {selectedReport.approxLng.toFixed(4)} ·{' '}
-                  {selectedReport.eventDate}
+                  Approx: {formatApproxZoneCoords(selectedReport.approxLat, selectedReport.approxLng)}{' '}
+                  · {selectedReport.eventDate}
                 </p>
                 {distanceFromUserKm !== null && Number.isFinite(distanceFromUserKm) && (
                   <p className="text-xs font-medium text-blue-700 mt-1.5">

@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import fs from 'node:fs';
+import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createApiRouter } from './server/routes';
@@ -59,12 +60,65 @@ export async function createApp(customStorePath?: string) {
 
 async function startServer() {
   const { app } = await createApp();
+  const httpServer = http.createServer(app);
 
   // Mount Vite middleware in development or serve production build in dist/
   if (!IS_PROD) {
     const { createServer: createViteServer } = await import('vite');
+    const hmrDisabled = process.env.DISABLE_HMR === 'true';
+
+    // When HMR is disabled (e.g. AI Studio container), serve a no-WebSocket /@vite/client shim
+    // so CSS injection (updateStyle/removeStyle) and module hot contexts still work without
+    // opening a doomed WebSocket connection that throws unhandled rejections.
+    if (hmrDisabled) {
+      app.get('/@vite/client', (_req, res) => {
+        res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
+        res.setHeader('Cache-Control', 'no-cache');
+        res.send(`const sheetsMap = new Map();
+export function updateStyle(id, content) {
+  let style = sheetsMap.get(id);
+  if (!style) {
+    style = document.createElement('style');
+    style.setAttribute('type', 'text/css');
+    style.setAttribute('data-vite-dev-id', id);
+    style.textContent = content;
+    document.head.appendChild(style);
+    sheetsMap.set(id, style);
+  } else {
+    style.textContent = content;
+  }
+}
+export function removeStyle(id) {
+  const style = sheetsMap.get(id);
+  if (style) {
+    document.head.removeChild(style);
+    sheetsMap.delete(id);
+  }
+}
+export function injectQuery(url) { return url; }
+export class ErrorOverlay extends HTMLElement {}
+export function createHotContext() {
+  return {
+    data: {},
+    accept() {},
+    acceptExports() {},
+    dispose() {},
+    prune() {},
+    invalidate() {},
+    on() {},
+    off() {},
+    send() {},
+  };
+}
+`);
+      });
+    }
+
     const vite = await createViteServer({
-      server: { middlewareMode: true },
+      server: {
+        middlewareMode: true,
+        ...(hmrDisabled ? { hmr: false, ws: false as const } : { hmr: { server: httpServer } }),
+      },
       appType: 'spa',
     });
     app.use(vite.middlewares);
@@ -91,7 +145,7 @@ async function startServer() {
     res.status(500).json({ error: 'An unexpected server error occurred. Please try again.' });
   });
 
-  app.listen(PORT, '0.0.0.0', () => {
+  httpServer.listen(PORT, '0.0.0.0', () => {
     console.log(
       `FindIt AI full-stack server listening on http://0.0.0.0:${PORT} (${IS_PROD ? 'production' : 'development'})`
     );

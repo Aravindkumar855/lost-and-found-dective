@@ -5,8 +5,10 @@ import {
   computeMapCenter,
   DEFAULT_MAP_CENTER,
   extractCityFromAddress,
+  formatApproxZoneCoords,
   isMapsQuotaError,
   isValidCoordinate,
+  maskApproxZoneCoordinate,
   roundApproxCoordinate,
 } from './mapUtils';
 
@@ -73,4 +75,11 @@ test('isMapsQuotaError detects quota signals without false positives on empty re
 test('roundApproxCoordinate rounds cleanly to 4 decimal places', () => {
   assert.equal(roundApproxCoordinate(47.6556789), 47.6557);
   assert.equal(roundApproxCoordinate(-122.307842), -122.3078);
+});
+
+test('maskApproxZoneCoordinate and formatApproxZoneCoords mask coordinates to ~2 decimal places (~1.1 km)', () => {
+  assert.equal(maskApproxZoneCoordinate(47.6556789), 47.66);
+  assert.equal(maskApproxZoneCoordinate(-122.307842), -122.31);
+  assert.equal(formatApproxZoneCoords(47.6556789, -122.307842), '47.66, -122.31 (~1.1 km zone)');
+  assert.equal(formatApproxZoneCoords(0, 0), 'Approximate neighborhood zone');
 });

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   Bell,
   ChevronRight,
@@ -16,8 +17,10 @@ import {
   X,
 } from 'lucide-react';
 import { useFindIt } from '../context/FindItContext';
+import { useSmoothScroll } from '../context/SmoothScrollContext';
 import type { AppView } from '../types/findit';
 import { BrandMark } from './ui/DesignSystem';
+import { EXPO_EASE, SMOOTH_SPRING } from './ui/MotionPrimitives';
 
 const VIEW_BREADCRUMBS: Record<AppView, { section: string; label: string }> = {
   landing: { section: 'Lost & Found Detective', label: 'Home' },
@@ -30,6 +33,7 @@ const VIEW_BREADCRUMBS: Record<AppView, { section: string; label: string }> = {
   tags: { section: 'Protection', label: 'Safe-Return Smart Tags' },
   settings: { section: 'Account', label: 'Profile & Settings' },
   admin: { section: 'Administration', label: 'Admin Console' },
+  'not-found': { section: 'Lost & Found Detective', label: 'Page Not Found' },
 };
 
 export function WorkspaceShell({ children }: { children: React.ReactNode }) {
@@ -46,10 +50,13 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
     setDiscoverTypeFilter,
   } = useFindIt();
 
+  const { scrollToTop } = useSmoothScroll();
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
 
+  const isVerifiedAdmin = isFirebaseAuthenticated && currentUser.role === 'admin';
+
   const unreadCount = notifications.filter(
-    (n) => !n.read && (n.userId === currentUser.userId || currentUser.role === 'admin')
+    (n) => !n.read && (n.userId === currentUser.userId || isVerifiedAdmin)
   ).length;
 
   const openModCount = moderationQueue.filter((m) => m.status === 'open').length;
@@ -58,7 +65,7 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
     if (next === 'discover') setDiscoverTypeFilter('all');
     setView(next);
     setMobileSidebarOpen(false);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    scrollToTop(true);
   };
 
   const navGroups: Array<{
@@ -114,7 +121,7 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
           label: 'Profile & Settings',
           icon: <Settings className="w-4 h-4 shrink-0" aria-hidden="true" />,
         },
-        ...(currentUser.role === 'admin'
+        ...(isVerifiedAdmin
           ? [
               {
                 id: 'admin' as AppView,
@@ -153,7 +160,11 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
       </div>
 
       {/* Navigation Groups */}
-      <nav aria-label="Workspace Sidebar Navigation" className="flex-1 overflow-y-auto px-3 py-5 space-y-6">
+      <nav
+        aria-label="Workspace Sidebar Navigation"
+        data-lenis-prevent
+        className="flex-1 overflow-y-auto px-3 py-5 space-y-6"
+      >
         {navGroups.map((group) => (
           <div key={group.title}>
             <p className="px-3 mb-2 text-[11px] font-medium text-slate-400">{group.title}</p>
@@ -166,19 +177,27 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
                     key={item.id}
                     type="button"
                     onClick={() => handleNav(item.id)}
-                    className={`w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-lg text-sm transition-colors ${
+                    className={`relative w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-lg text-sm transition-colors ${
                       active
-                        ? 'bg-[#4F46E5] text-white font-semibold'
+                        ? 'text-white font-semibold'
                         : 'text-slate-300 hover:text-white hover:bg-white/[0.06] font-medium'
                     }`}
                   >
-                    <span className="flex items-center gap-2.5 min-w-0 truncate">
+                    {active && (
+                      <motion.span
+                        layoutId="sidebar-active-pill"
+                        transition={{ type: 'spring', ...SMOOTH_SPRING }}
+                        className="absolute inset-0 rounded-lg bg-[#4F46E5]"
+                        aria-hidden="true"
+                      />
+                    )}
+                    <span className="relative z-10 flex items-center gap-2.5 min-w-0 truncate">
                       {item.icon}
                       <span className="truncate">{item.label}</span>
                     </span>
                     {item.count !== undefined && (
                       <span
-                        className={`text-xs font-mono tabular-nums shrink-0 ${
+                        className={`relative z-10 text-xs font-mono tabular-nums shrink-0 ${
                           active ? 'text-indigo-100' : 'text-slate-400'
                         }`}
                       >
@@ -228,9 +247,7 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
                 ? currentUser.role === 'admin'
                   ? 'Verified Admin'
                   : 'Google Account'
-                : currentUser.role === 'admin'
-                  ? 'Demo Admin'
-                  : 'Demo Member'}
+                : 'Demo Member'}
             </p>
           </div>
           <UserCheck className="w-4 h-4 text-slate-400 shrink-0" aria-hidden="true" />
@@ -246,20 +263,34 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
         {sidebarContent}
       </aside>
 
-      {/* Mobile Slide-Over Sidebar */}
-      {mobileSidebarOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Workspace navigation menu"
-          className="fixed inset-0 z-50 lg:hidden flex bg-[#0B1120]/50 backdrop-blur-[1px]"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setMobileSidebarOpen(false);
-          }}
-        >
-          <div className="w-72 max-w-[85vw] h-full shadow-2xl">{sidebarContent}</div>
-        </div>
-      )}
+      {/* Mobile Slide-Over Sidebar (renders above toast notifications) */}
+      <AnimatePresence>
+        {mobileSidebarOpen && (
+          <motion.div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Workspace navigation menu"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            className="fixed inset-0 z-[60] lg:hidden flex bg-[#0B1120]/50 backdrop-blur-[2px]"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setMobileSidebarOpen(false);
+            }}
+          >
+            <motion.div
+              initial={{ x: '-100%' }}
+              animate={{ x: 0 }}
+              exit={{ x: '-100%' }}
+              transition={{ duration: 0.28, ease: EXPO_EASE }}
+              className="w-72 max-w-[85vw] h-full shadow-2xl"
+            >
+              {sidebarContent}
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Main Content Area */}
       <div className="flex-1 min-w-0 flex flex-col">
@@ -309,8 +340,8 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
           </div>
         </header>
 
-        {/* Main Scroll Viewport */}
-        <main className="flex-1 min-w-0">{children}</main>
+        {/* Main Scroll Viewport with safe bottom clearance for floating AI Detective button */}
+        <main className="flex-1 min-w-0 pb-24">{children}</main>
       </div>
     </div>
   );

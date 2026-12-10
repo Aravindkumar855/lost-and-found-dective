@@ -46,15 +46,6 @@ export const DEMO_USERS: UserProfile[] = [
     createdAt: '2026-12-03T11:05:00.000Z',
     isDemo: true,
   },
-  {
-    userId: 'demo_admin_arvind',
-    name: 'Arvind (Demo Admin)',
-    email: 'arvindgamer950@gmail.com',
-    role: 'admin',
-    contactPreference: 'in_app',
-    createdAt: '2026-11-28T08:00:00.000Z',
-    isDemo: true,
-  },
 ];
 
 export interface DemoDataset {
@@ -430,7 +421,7 @@ export function createDemoDataset(): DemoDataset {
       assessmentReasoning:
         'All three answers matched withheld details (red USB-C adapter ML-2026, orange tag Maya L., brass carabiner) with high precision.',
       reviewStatus: 'verified',
-      reviewedBy: 'demo_admin_arvind',
+      reviewedBy: 'automated_verification_engine',
       aiSource: 'deterministic-fallback',
       createdAt: '2026-12-07T19:00:00.000Z',
       updatedAt: '2026-12-08T10:30:00.000Z',
@@ -573,10 +564,11 @@ export function createDemoDataset(): DemoDataset {
     },
     {
       notificationId: 'notif_demo_3',
-      userId: 'demo_admin_arvind',
-      title: 'Duplicate Report Flagged for Review',
-      message: 'Report lost_demo_4_dup shows 86% overlap with lost_demo_1 and has been queued for admin moderation.',
-      type: 'admin_review_required',
+      userId: 'demo_user_devon',
+      title: 'Match Update — Found Backpack Claimed',
+      message: 'Ownership verification passed for Central Library Laptop Backpack (Case FND-2026-MO1A).',
+      type: 'recovery_update',
+      relatedMatchId: 'match_demo_1',
       read: false,
       createdAt: '2026-12-07T18:23:00.000Z',
     },

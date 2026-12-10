@@ -9,19 +9,21 @@ import type { UserProfile } from '../src/types/findit';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-export const BOOTSTRAPPED_ADMIN_EMAIL = 'arvindgamer950@gmail.com';
-
 export interface RequestActor {
   userId: string;
   name: string;
   email: string;
   role: 'user' | 'admin';
   emailVerified: boolean;
+  hasAdminClaim: boolean;
   isDemo: boolean;
 }
 
 const DEMO_USER_MAP = new Map<string, UserProfile>(
-  DEMO_USERS.map((u) => [u.userId, u])
+  DEMO_USERS.filter((u) => u.isDemo && u.email.endsWith('@demo.findit.ai')).map((u) => [
+    u.userId,
+    { ...u, role: 'user' },
+  ])
 );
 
 function loadFirebaseWebApiKey(): string | null {
@@ -39,6 +41,18 @@ const FIREBASE_WEB_API_KEY = loadFirebaseWebApiKey();
 
 // Short-lived in-memory cache of verified Firebase ID tokens (30s TTL)
 const tokenCache = new Map<string, { actor: RequestActor; expiresAt: number }>();
+
+export function parseAdminClaimFromCustomAttributes(customAttributes?: string): boolean {
+  if (typeof customAttributes !== 'string' || !customAttributes.trim()) {
+    return false;
+  }
+  try {
+    const parsed = JSON.parse(customAttributes) as Record<string, unknown>;
+    return parsed.admin === true || parsed.role === 'admin';
+  } catch {
+    return false;
+  }
+}
 
 async function verifyFirebaseIdToken(idToken: string): Promise<RequestActor | null> {
   if (!FIREBASE_WEB_API_KEY || !idToken || idToken.length > 4096) {
@@ -71,6 +85,7 @@ async function verifyFirebaseIdToken(idToken: string): Promise<RequestActor | nu
         email?: string;
         emailVerified?: boolean;
         displayName?: string;
+        customAttributes?: string;
       }>;
     };
 
@@ -81,15 +96,16 @@ async function verifyFirebaseIdToken(idToken: string): Promise<RequestActor | nu
 
     const email = (fbUser.email || '').trim();
     const emailVerified = Boolean(fbUser.emailVerified);
-    const isAdmin =
-      emailVerified && email.toLowerCase() === BOOTSTRAPPED_ADMIN_EMAIL.toLowerCase();
+    const hasAdminClaim =
+      emailVerified && parseAdminClaimFromCustomAttributes(fbUser.customAttributes);
 
     const actor: RequestActor = {
       userId: fbUser.localId,
       name: (fbUser.displayName || email.split('@')[0] || 'FindIt Member').slice(0, 120),
       email,
-      role: isAdmin ? 'admin' : 'user',
+      role: hasAdminClaim ? 'admin' : 'user',
       emailVerified,
+      hasAdminClaim,
       isDemo: false,
     };
 
@@ -102,7 +118,7 @@ async function verifyFirebaseIdToken(idToken: string): Promise<RequestActor | nu
 
 export async function resolveRequestActor(
   req: Request,
-  lookupStoredRole?: (userId: string) => 'user' | 'admin' | null
+  _lookupStoredRole?: (userId: string) => 'user' | 'admin' | null
 ): Promise<RequestActor | null> {
   const authHeader = req.headers.authorization;
   if (typeof authHeader === 'string' && authHeader.startsWith('Bearer ')) {
@@ -111,16 +127,10 @@ export async function resolveRequestActor(
     if (!verified) {
       return null;
     }
-    if (verified.role !== 'admin' && lookupStoredRole) {
-      const storedRole = lookupStoredRole(verified.userId);
-      if (storedRole === 'admin') {
-        verified.role = 'admin';
-      }
-    }
     return verified;
   }
 
-  // Demo mode persona allowlist (never grants access to non-demo real user records)
+  // Isolated Demo Mode personas (strictly non-admin user role; never grants admin or real account access)
   const rawDemoHeader = req.headers['x-findit-demo-user'];
   const requestedDemoId =
     typeof rawDemoHeader === 'string' && rawDemoHeader.trim()
@@ -132,17 +142,17 @@ export async function resolveRequestActor(
     userId: demoUser.userId,
     name: demoUser.name,
     email: demoUser.email,
-    role: demoUser.role,
+    role: 'user',
     emailVerified: false,
+    hasAdminClaim: false,
     isDemo: true,
   };
 }
 
-export function canAdminActOnRecord(actor: RequestActor, recordIsDemo?: boolean): boolean {
-  if (actor.role !== 'admin') return false;
-  // A demo admin can only moderate demo records; a verified Firebase admin can moderate all records
-  if (actor.isDemo) {
-    return Boolean(recordIsDemo);
-  }
-  return actor.emailVerified || actor.role === 'admin';
+export function isVerifiedFirebaseAdmin(actor: RequestActor): boolean {
+  return !actor.isDemo && actor.emailVerified && actor.hasAdminClaim && actor.role === 'admin';
+}
+
+export function canAdminActOnRecord(actor: RequestActor, _recordIsDemo?: boolean): boolean {
+  return isVerifiedFirebaseAdmin(actor);
 }

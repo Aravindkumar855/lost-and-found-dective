@@ -25,7 +25,7 @@ export function AdminPanel() {
     verifications,
     recoveryCases,
     moderationQueue,
-    switchDemoPersona,
+    isFirebaseAuthenticated,
     setAuthModalOpen,
     resolveModerationItem,
     adminReviewVerification,
@@ -41,17 +41,17 @@ export function AdminPanel() {
   const [reportSearch, setReportSearch] = useState('');
   const [reportVisibilityFilter, setReportVisibilityFilter] = useState<'all' | 'public' | 'flagged' | 'archived'>('all');
 
-  if (currentUser.role !== 'admin') {
+  if (!isFirebaseAuthenticated || currentUser.role !== 'admin') {
     return (
       <div className="max-w-[720px] mx-auto px-4 sm:px-6 py-16">
         <div className="surface-card p-8 text-center space-y-4">
           <div className="w-12 h-12 rounded-xl bg-indigo-50 text-[#4F46E5] flex items-center justify-center mx-auto">
             <Shield className="w-6 h-6" aria-hidden="true" />
           </div>
-          <h1 className="text-2xl font-bold text-[#0B1120]">Admin Authorization Required</h1>
+          <h1 className="text-2xl font-bold text-[#0B1120]">Verified Admin Authorization Required</h1>
           <p className="text-sm text-slate-600 max-w-md mx-auto">
-            The administration console is protected by role-based access control. Sign in with an
-            authorized admin account or switch to the labeled Demo Admin persona to evaluate moderation workflows.
+            The administration console and moderation actions are strictly gated behind verified
+            Firebase Admin claims. Demo Mode sessions cannot access administrative tools or real user data.
           </p>
           <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
             <button
@@ -59,14 +59,14 @@ export function AdminPanel() {
               onClick={() => setAuthModalOpen(true)}
               className="px-5 py-2.5 text-sm font-semibold text-white bg-[#0B1120] hover:bg-slate-800 rounded-lg"
             >
-              Sign In as Admin
+              Sign In with Admin Account
             </button>
             <button
               type="button"
-              onClick={() => switchDemoPersona('demo_admin_arvind')}
-              className="px-5 py-2.5 text-sm font-semibold text-[#4F46E5] bg-indigo-50 hover:bg-indigo-100 rounded-lg"
+              onClick={() => setView('dashboard')}
+              className="px-5 py-2.5 text-sm font-semibold text-[#0B1120] bg-white border border-slate-300 hover:bg-slate-50 rounded-lg"
             >
-              Switch to Demo Admin Role
+              Return to Dashboard
             </button>
           </div>
         </div>

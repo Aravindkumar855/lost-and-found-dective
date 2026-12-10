@@ -1,7 +1,9 @@
 import React, { useEffect } from 'react';
-import { LogOut, Shield, User, X } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
+import { LogOut, User, X } from 'lucide-react';
 import { useFindIt } from '../context/FindItContext';
 import { DEMO_USERS } from '../lib/demoSeed';
+import { EXPO_EASE } from './ui/MotionPrimitives';
 
 export function AuthModal() {
   const {
@@ -23,19 +25,30 @@ export function AuthModal() {
     return () => window.removeEventListener('keydown', onKey);
   }, [authModalOpen, setAuthModalOpen]);
 
-  if (!authModalOpen) return null;
-
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="auth-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0B1120]/50 backdrop-blur-[2px]"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) setAuthModalOpen(false);
-      }}
-    >
-      <div className="w-full max-w-md bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-2xl">
+    <AnimatePresence>
+      {authModalOpen && (
+        <motion.div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="auth-modal-title"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.18 }}
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0B1120]/50 backdrop-blur-[2px]"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setAuthModalOpen(false);
+          }}
+        >
+          <motion.div
+            data-lenis-prevent
+            initial={{ opacity: 0, scale: 0.96, y: 12 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.96, y: 8 }}
+            transition={{ duration: 0.24, ease: EXPO_EASE }}
+            className="w-full max-w-md max-h-[90vh] overflow-y-auto bg-white border border-slate-200 rounded-2xl shadow-2xl"
+          >
         <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
           <div>
             <h2 id="auth-modal-title" className="text-lg font-bold text-[#0B1120]">
@@ -97,10 +110,10 @@ export function AuthModal() {
           <div className="pt-5 border-t border-slate-200 space-y-3">
             <div>
               <h3 className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
-                Interactive Demo Mode Personas
+                Isolated Demo Mode Personas
               </h3>
               <p className="text-xs text-slate-500 mt-0.5">
-                Switch personas to test claimant, finder, and admin moderation journeys immediately.
+                Evaluate claimant and finder workflows using isolated mock accounts. Administrative actions require a verified Firebase Admin account.
               </p>
             </div>
 
@@ -119,15 +132,11 @@ export function AuthModal() {
                     }`}
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
-                      {u.role === 'admin' ? (
-                        <Shield className="w-4 h-4 text-[#4F46E5] shrink-0" aria-hidden="true" />
-                      ) : (
-                        <User className="w-4 h-4 text-slate-500 shrink-0" aria-hidden="true" />
-                      )}
+                      <User className="w-4 h-4 text-slate-500 shrink-0" aria-hidden="true" />
                       <div className="min-w-0">
                         <p className="text-sm font-semibold truncate">{u.name}</p>
-                        <p className="text-[11px] text-slate-500 capitalize">
-                          {u.role === 'admin' ? 'Administrator (Demo)' : 'General User (Demo)'}
+                        <p className="text-[11px] text-slate-500 truncate">
+                          {u.email} · Standard Demo User
                         </p>
                       </div>
                     </div>
@@ -140,7 +149,9 @@ export function AuthModal() {
             </div>
           </div>
         </div>
-      </div>
-    </div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 }

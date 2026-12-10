@@ -1,9 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { APIProvider } from '@vis.gl/react-google-maps';
-import { motion } from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
 import { CheckCircle2, Info, XCircle } from 'lucide-react';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { FindItProvider, useFindIt } from './context/FindItContext';
+import { SmoothScrollProvider, useSmoothScroll } from './context/SmoothScrollContext';
+import { EXPO_EASE, ScrollProgressRail } from './components/ui/MotionPrimitives';
 import { Navbar } from './components/Navbar';
 import { WorkspaceShell } from './components/WorkspaceShell';
 import { LandingPage } from './components/LandingPage';
@@ -18,11 +20,17 @@ import { AdminPanel } from './components/AdminPanel';
 import { AuthModal } from './components/AuthModal';
 import { NotificationDrawer } from './components/NotificationDrawer';
 import { DetectiveAssistant } from './components/DetectiveAssistant';
+import { NotFoundPage } from './components/NotFoundPage';
 
 const GOOGLE_MAPS_API_KEY = (import.meta.env.VITE_GOOGLE_MAPS_API_KEY || '').trim();
 
 function FindItShell({ mapsQuotaExceeded }: { mapsQuotaExceeded: boolean }) {
   const { view, toast } = useFindIt();
+  const { scrollToTop } = useSmoothScroll();
+
+  useEffect(() => {
+    scrollToTop(true);
+  }, [view, scrollToTop]);
 
   const renderWorkspaceView = () => {
     switch (view) {
@@ -31,9 +39,9 @@ function FindItShell({ mapsQuotaExceeded }: { mapsQuotaExceeded: boolean }) {
       case 'item-detail':
         return <ItemDetailPage />;
       case 'report-lost':
-        return <ReportItemForm mode="lost" />;
+        return <ReportItemForm key="report-lost" mode="lost" />;
       case 'report-found':
-        return <ReportItemForm mode="found" />;
+        return <ReportItemForm key="report-found" mode="found" />;
       case 'dashboard':
         return <DetectiveDashboard />;
       case 'map':
@@ -51,6 +59,8 @@ function FindItShell({ mapsQuotaExceeded }: { mapsQuotaExceeded: boolean }) {
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F8FAFC] text-[#0B1120]">
+      <ScrollProgressRail />
+
       {mapsQuotaExceeded && (
         <div
           role="alert"
@@ -78,16 +88,26 @@ function FindItShell({ mapsQuotaExceeded }: { mapsQuotaExceeded: boolean }) {
             <LandingPage />
           </main>
         </>
+      ) : view === 'not-found' ? (
+        <>
+          <Navbar />
+          <main className="flex-1">
+            <NotFoundPage />
+          </main>
+        </>
       ) : (
         <WorkspaceShell>
-          <motion.div
-            key={view}
-            initial={{ opacity: 0, y: 6 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-          >
-            {renderWorkspaceView()}
-          </motion.div>
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={view}
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.22, ease: EXPO_EASE }}
+            >
+              {renderWorkspaceView()}
+            </motion.div>
+          </AnimatePresence>
         </WorkspaceShell>
       )}
 
@@ -95,31 +115,35 @@ function FindItShell({ mapsQuotaExceeded }: { mapsQuotaExceeded: boolean }) {
       <NotificationDrawer />
       <DetectiveAssistant />
 
-      {toast && (
-        <motion.div
-          role="status"
-          aria-live="polite"
-          initial={{ opacity: 0, y: -8 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.16 }}
-          className={`fixed top-20 right-4 sm:right-6 z-50 max-w-sm px-4 py-3 rounded-xl border text-sm font-medium shadow-lg flex items-start gap-2.5 ${
-            toast.type === 'success'
-              ? 'bg-emerald-50 border-emerald-200 text-emerald-950'
-              : toast.type === 'error'
-                ? 'bg-red-50 border-red-200 text-red-950'
-                : 'bg-white border-slate-200 text-[#0B1120]'
-          }`}
-        >
-          {toast.type === 'success' ? (
-            <CheckCircle2 className="w-4 h-4 text-[#059669] shrink-0 mt-0.5" aria-hidden="true" />
-          ) : toast.type === 'error' ? (
-            <XCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" aria-hidden="true" />
-          ) : (
-            <Info className="w-4 h-4 text-[#4F46E5] shrink-0 mt-0.5" aria-hidden="true" />
-          )}
-          <span>{toast.message}</span>
-        </motion.div>
-      )}
+      <AnimatePresence>
+        {toast && (
+          <motion.div
+            key={toast.message}
+            role="status"
+            aria-live="polite"
+            initial={{ opacity: 0, y: -12, scale: 0.97 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -8, scale: 0.97 }}
+            transition={{ duration: 0.2, ease: EXPO_EASE }}
+            className={`fixed top-20 right-4 sm:right-6 z-40 max-w-sm px-4 py-3 rounded-xl border text-sm font-medium shadow-lg flex items-start gap-2.5 ${
+              toast.type === 'success'
+                ? 'bg-emerald-50 border-emerald-200 text-emerald-950'
+                : toast.type === 'error'
+                  ? 'bg-red-50 border-red-200 text-red-950'
+                  : 'bg-white border-slate-200 text-[#0B1120]'
+            }`}
+          >
+            {toast.type === 'success' ? (
+              <CheckCircle2 className="w-4 h-4 text-[#059669] shrink-0 mt-0.5" aria-hidden="true" />
+            ) : toast.type === 'error' ? (
+              <XCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" aria-hidden="true" />
+            ) : (
+              <Info className="w-4 h-4 text-[#4F46E5] shrink-0 mt-0.5" aria-hidden="true" />
+            )}
+            <span>{toast.message}</span>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
@@ -134,9 +158,11 @@ export default function App() {
   }, []);
 
   const content = (
-    <FindItProvider>
-      <FindItShell mapsQuotaExceeded={mapsQuotaExceeded} />
-    </FindItProvider>
+    <SmoothScrollProvider>
+      <FindItProvider>
+        <FindItShell mapsQuotaExceeded={mapsQuotaExceeded} />
+      </FindItProvider>
+    </SmoothScrollProvider>
   );
 
   return (

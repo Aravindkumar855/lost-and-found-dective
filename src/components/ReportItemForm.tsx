@@ -24,7 +24,7 @@ import {
   type DuplicatePreviewHit,
 } from '../lib/apiClient';
 import { validateItemReportInput } from '../lib/matchingEngine';
-import { roundApproxCoordinate } from '../lib/mapUtils';
+import { formatApproxZoneCoords, roundApproxCoordinate } from '../lib/mapUtils';
 import {
   ITEM_CATEGORIES,
   type ContactPreference,
@@ -65,6 +65,7 @@ export function ReportItemForm({ mode }: Props) {
     openItemDetail,
     setView,
     showToast,
+    clearToast,
   } = useFindIt();
 
   const todayStr = new Date().toISOString().slice(0, 10);
@@ -103,14 +104,25 @@ export function ReportItemForm({ mode }: Props) {
   const [duplicateCheckedOnce, setDuplicateCheckedOnce] = useState(false);
   const [locatingGps, setLocatingGps] = useState(false);
 
-  // Reset step when mode switches between lost and found
+  // Reset isolated form state & clear active toasts when mode switches between lost and found
   useEffect(() => {
     setStep(1);
+    setItemName('');
+    setCategory('Bags and wallets');
+    setDescription('');
+    setBrand('');
+    setColor('');
+    setDistinguishingFeatures('');
+    setPrivateIdentifyingDetails('');
+    setSafeStorageNotes('');
+    setImageUrls([]);
+    setAiPreviewNote(null);
     setErrors({});
     setSubmissionResult(null);
     setDuplicateHits([]);
     setDuplicateCheckedOnce(false);
-  }, [mode]);
+    clearToast();
+  }, [mode, clearToast]);
 
   // Absorb draft from AI Detective Assistant if matching mode
   useEffect(() => {
@@ -235,6 +247,7 @@ export function ReportItemForm({ mode }: Props) {
       }));
       return;
     }
+    clearToast();
     setAnalyzing(true);
     setAiPreviewNote(null);
     try {
@@ -246,9 +259,17 @@ export function ReportItemForm({ mode }: Props) {
         color,
         imageDataUrl: imageUrls[0],
       });
-      if (!brand && res.brand) setBrand(res.brand);
-      if (!color && res.color) setColor(res.color);
+      if (res.brand) setBrand(res.brand);
+      if (res.color) setColor(res.color);
+      if (res.distinguishingCharacteristics) {
+        setDistinguishingFeatures(res.distinguishingCharacteristics);
+      }
       if (res.suggestedCategory) setCategory(res.suggestedCategory);
+      setErrors((prev) => {
+        const next = { ...prev };
+        delete next.description;
+        return next;
+      });
       setAiPreviewNote(
         `${res.aiSource === 'gemini-live' ? 'Gemini AI Vision/NLP' : 'Deterministic Engine'}: ${res.summary}`
       );
@@ -353,12 +374,14 @@ export function ReportItemForm({ mode }: Props) {
 
   const handleNextStep = () => {
     if (!validateCurrentStep(step)) return;
+    clearToast();
     setStep((prev) => Math.min(4, prev + 1));
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleJumpStep = (target: number) => {
     if (target <= step) {
+      clearToast();
       setStep(target);
       return;
     }
@@ -366,11 +389,15 @@ export function ReportItemForm({ mode }: Props) {
     for (let s = step; s < target; s++) {
       if (!validateCurrentStep(s)) return;
     }
+    clearToast();
     setStep(target);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (step !== 4) {
+      return;
+    }
     const validation = validateItemReportInput({
       itemName,
       category,
@@ -431,7 +458,7 @@ export function ReportItemForm({ mode }: Props) {
   const progressPct = Math.round((step / STEPS.length) * 100);
 
   return (
-    <div className="max-w-[980px] mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+    <div className="max-w-[980px] mx-auto px-4 sm:px-6 lg:px-8 pt-8 pb-24 space-y-6">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
@@ -1263,7 +1290,7 @@ export function ReportItemForm({ mode }: Props) {
                   {location}, {city}
                 </p>
                 <p className="text-xs font-mono text-slate-500">
-                  {eventDate} at {eventTime} · ({approxLat.toFixed(3)}, {approxLng.toFixed(3)})
+                  {eventDate} at {eventTime} · {formatApproxZoneCoords(approxLat, approxLng)}
                 </p>
                 <div className="pt-2 border-t border-slate-100 space-y-1 text-xs">
                   <p className="text-slate-600">
@@ -1296,8 +1323,12 @@ export function ReportItemForm({ mode }: Props) {
         <div className="pt-6 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3">
           {step > 1 ? (
             <button
+              key="report-prev-step-btn"
               type="button"
-              onClick={() => setStep((prev) => Math.max(1, prev - 1))}
+              onClick={() => {
+                clearToast();
+                setStep((prev) => Math.max(1, prev - 1));
+              }}
               className="inline-flex items-center gap-1.5 px-4 py-2.5 text-sm font-semibold text-[#0B1120] bg-white border border-slate-300 hover:bg-slate-50 rounded-lg transition-colors whitespace-nowrap"
             >
               <ArrowLeft className="w-4 h-4" aria-hidden="true" />
@@ -1311,8 +1342,12 @@ export function ReportItemForm({ mode }: Props) {
 
           {step < 4 ? (
             <button
+              key="report-next-step-btn"
               type="button"
-              onClick={handleNextStep}
+              onClick={(e) => {
+                e.preventDefault();
+                handleNextStep();
+              }}
               className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold text-white bg-[#0B1120] hover:bg-slate-800 rounded-lg transition-colors whitespace-nowrap shrink-0"
             >
               Continue to {STEPS[step].short}
@@ -1320,6 +1355,7 @@ export function ReportItemForm({ mode }: Props) {
             </button>
           ) : (
             <button
+              key="report-submit-btn"
               type="submit"
               disabled={submitting}
               className="inline-flex items-center gap-2 px-6 py-2.5 text-sm font-semibold text-white bg-[#4F46E5] hover:bg-[#4338CA] rounded-lg transition-colors disabled:opacity-60 whitespace-nowrap shrink-0"

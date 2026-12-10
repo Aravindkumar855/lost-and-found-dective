@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { motion } from 'motion/react';
 import {
   AlertTriangle,
   ArrowRight,
@@ -43,6 +44,7 @@ import {
 } from '../lib/workflow';
 import type { ConfidenceTier, RetracePlan } from '../types/findit';
 import { ConfidenceRing, EmptyState, ImageWithFallback } from './ui/DesignSystem';
+import { AnimatedCounter, EXPO_EASE, SMOOTH_SPRING } from './ui/MotionPrimitives';
 
 type InvestigationTab = 'overview' | 'verification' | 'playbook' | 'recovery' | 'messages';
 type MatchSortKey = 'confidence' | 'newest';
@@ -406,14 +408,20 @@ export function DetectiveDashboard() {
           { label: 'AI Matches', value: kpis.potentialMatches, accent: 'text-[#4F46E5]', sub: 'Scored pairs' },
           { label: 'Verified Claims', value: kpis.verifiedMatches, accent: 'text-[#0B1120]', sub: 'Ownership proved' },
           { label: 'Recovered Items', value: kpis.recoveredItems, accent: 'text-[#059669]', sub: 'Returned safely' },
-        ].map((kpi) => (
-          <div key={kpi.label} className="surface-card p-4">
+        ].map((kpi, idx) => (
+          <motion.div
+            key={kpi.label}
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.35, delay: idx * 0.04, ease: EXPO_EASE }}
+            className="surface-card surface-card-interactive p-4"
+          >
             <p className="text-xs font-medium text-slate-500">{kpi.label}</p>
             <p className={`text-2xl font-bold font-mono tabular-nums mt-1.5 ${kpi.accent}`}>
-              {kpi.value}
+              <AnimatedCounter value={kpi.value} />
             </p>
             <p className="text-[11px] text-slate-400 mt-1">{kpi.sub}</p>
-          </div>
+          </motion.div>
         ))}
       </section>
 
@@ -748,13 +756,21 @@ export function DetectiveDashboard() {
                         aria-selected={active}
                         type="button"
                         onClick={() => setActiveTab(tab.id)}
-                        className={`px-3.5 py-2.5 text-xs font-semibold border-b-2 transition-colors whitespace-nowrap shrink-0 ${
+                        className={`relative px-3.5 py-2.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
                           active
-                            ? 'border-[#4F46E5] text-[#4F46E5]'
-                            : 'border-transparent text-slate-600 hover:text-[#0B1120]'
+                            ? 'text-[#4F46E5]'
+                            : 'text-slate-600 hover:text-[#0B1120]'
                         }`}
                       >
                         {tab.label}
+                        {active && (
+                          <motion.span
+                            layoutId="dashboard-case-tab-indicator"
+                            transition={{ type: 'spring', ...SMOOTH_SPRING }}
+                            className="absolute left-0 right-0 bottom-0 h-0.5 bg-[#4F46E5] rounded-full"
+                            aria-hidden="true"
+                          />
+                        )}
                       </button>
                     );
                   })}
@@ -763,7 +779,13 @@ export function DetectiveDashboard() {
 
               {/* TAB 1: AI COMPARISON & FORENSIC DIFF */}
               {activeTab === 'overview' && (
-                <div className="p-5 sm:p-6 space-y-6">
+                <motion.div
+                  key={`overview-${activeMatch.matchId}`}
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.24, ease: EXPO_EASE }}
+                  className="p-5 sm:p-6 space-y-6"
+                >
                   {/* AI Explanation & Signal Breakdown */}
                   <div className="p-4 sm:p-5 rounded-xl bg-[#F8FAFC] border border-slate-200 space-y-4">
                     <div className="flex items-start gap-2.5">
@@ -783,7 +805,7 @@ export function DetectiveDashboard() {
 
                     {/* Factor Score Bars */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-slate-200/70">
-                      {factorScoreMap.map((f) => (
+                      {factorScoreMap.map((f, idx) => (
                         <div key={f.label} className="space-y-1">
                           <div className="flex items-center justify-between text-xs">
                             <span className="text-slate-600 font-medium">{f.label}</span>
@@ -792,9 +814,11 @@ export function DetectiveDashboard() {
                             </span>
                           </div>
                           <div className="h-1.5 w-full bg-slate-200 rounded-full overflow-hidden">
-                            <div
-                              className="h-full bg-[#4F46E5] rounded-full transition-all duration-300"
-                              style={{ width: `${f.score}%` }}
+                            <motion.div
+                              initial={{ scaleX: 0 }}
+                              animate={{ scaleX: f.score / 100 }}
+                              transition={{ duration: 0.55, delay: idx * 0.05, ease: EXPO_EASE }}
+                              className="h-full w-full bg-[#4F46E5] rounded-full origin-left"
                             />
                           </div>
                         </div>
@@ -944,7 +968,7 @@ export function DetectiveDashboard() {
                       </table>
                     </div>
                   </div>
-                </div>
+                </motion.div>
               )}
 
               {/* TAB 2: OWNERSHIP VERIFICATION */}

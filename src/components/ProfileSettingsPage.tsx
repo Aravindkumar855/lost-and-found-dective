@@ -399,15 +399,23 @@ export function ProfileSettingsPage() {
               <div className="p-5 rounded-xl border border-slate-200 bg-[#F8FAFC] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
                   <p className="text-xs font-semibold text-[#4F46E5]">
-                    {isFirebaseAuthenticated ? 'Verified Google Session' : 'Interactive Demo Session'}
+                    {isFirebaseAuthenticated ? 'Verified Google Session' : 'Isolated Demo Session'}
                   </p>
                   <p className="text-sm font-bold text-[#0B1120] mt-0.5">
-                    {currentUser.name} ({currentUser.email})
+                    {isFirebaseAuthenticated
+                      ? `${currentUser.name} (${currentUser.email})`
+                      : `${currentUser.name} (${
+                          currentUser.email.endsWith('@demo.findit.ai')
+                            ? currentUser.email
+                            : 'guest@demo.findit.ai'
+                        })`}
                   </p>
                   <p className="text-xs text-slate-500 mt-0.5">
                     Role:{' '}
-                    <span className="capitalize font-medium text-[#0B1120]">{currentUser.role}</span>{' '}
-                    · {isFirebaseAuthenticated ? 'Cloud Firestore sync active' : 'Demo workspace active'}
+                    <span className="capitalize font-medium text-[#0B1120]">
+                      {isFirebaseAuthenticated ? currentUser.role : 'user'}
+                    </span>{' '}
+                    · {isFirebaseAuthenticated ? 'Cloud Firestore sync active' : 'Isolated mock sandbox active'}
                   </p>
                 </div>
 
@@ -434,12 +442,12 @@ export function ProfileSettingsPage() {
                 </div>
               </div>
 
-              {/* Demo Role Switcher */}
+              {/* Isolated Demo Persona Switcher */}
               <div className="space-y-2.5">
                 <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wider">
-                  Workspace Persona Testing
+                  Isolated Demo Personas (Standard User Only)
                 </h3>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                   {DEMO_USERS.map((u) => {
                     const active = !isFirebaseAuthenticated && currentUser.userId === u.userId;
                     return (
@@ -454,9 +462,8 @@ export function ProfileSettingsPage() {
                         }`}
                       >
                         <p className="text-xs font-bold text-[#0B1120] truncate">{u.name}</p>
-                        <p className="text-[11px] text-slate-500 mt-0.5 capitalize">
-                          {u.role === 'admin' ? 'Administrator' : 'General User'}
-                        </p>
+                        <p className="text-[11px] text-slate-500 mt-0.5 truncate">{u.email}</p>
+                        <p className="text-[11px] text-slate-500 mt-0.5">Standard Demo User</p>
                       </button>
                     );
                   })}
@@ -476,12 +483,14 @@ export function ProfileSettingsPage() {
                   </p>
                 ) : (
                   <div className="space-y-2">
-                    {blockedUserIds.map((uid) => (
+                    {blockedUserIds.map((uid, idx) => (
                       <div
                         key={uid}
                         className="p-3 rounded-lg border border-slate-200 bg-[#F8FAFC] flex items-center justify-between gap-3"
                       >
-                        <span className="font-mono text-xs text-[#0B1120]">{uid}</span>
+                        <span className="font-mono text-xs text-[#0B1120]">
+                          Blocked Member #{idx + 1}
+                        </span>
                         <button
                           type="button"
                           onClick={() => unblockUser(uid)}

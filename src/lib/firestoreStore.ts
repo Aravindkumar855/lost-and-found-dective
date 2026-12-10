@@ -12,7 +12,6 @@ import {
 } from 'firebase/firestore';
 import type { User } from 'firebase/auth';
 import {
-  BOOTSTRAPPED_ADMIN_EMAIL,
   db,
   handleFirestoreError,
   OperationType,
@@ -30,21 +29,22 @@ import type {
 export async function syncAuthenticatedUserProfile(firebaseUser: User): Promise<UserProfile> {
   const userId = firebaseUser.uid;
   const email = firebaseUser.email || '';
-  const isBootstrappedAdmin =
-    firebaseUser.emailVerified && email.toLowerCase() === BOOTSTRAPPED_ADMIN_EMAIL.toLowerCase();
+  const tokenResult = await firebaseUser.getIdTokenResult().catch(() => null);
+  const hasVerifiedAdminClaim =
+    Boolean(firebaseUser.emailVerified) &&
+    Boolean(tokenResult?.claims?.admin === true || tokenResult?.claims?.role === 'admin');
   const displayName = (firebaseUser.displayName || email.split('@')[0] || 'FindIt Member').slice(0, 120);
 
   const profileRef = doc(db, 'users', userId);
   const privateRef = doc(db, 'users', userId, 'private', 'info');
 
-  let role: 'user' | 'admin' = isBootstrappedAdmin ? 'admin' : 'user';
+  const role: 'user' | 'admin' = hasVerifiedAdminClaim ? 'admin' : 'user';
   let createdAt = new Date().toISOString();
 
   try {
     const existingSnap = await getDoc(profileRef);
     if (existingSnap.exists()) {
       const data = existingSnap.data();
-      role = isBootstrappedAdmin ? 'admin' : (data.role === 'admin' ? 'admin' : 'user');
       createdAt = data.createdAt?.toDate ? data.createdAt.toDate().toISOString() : createdAt;
     } else {
       await setDoc(profileRef, {

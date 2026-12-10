@@ -1,7 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import { Bell, CheckCheck, RefreshCw, X } from 'lucide-react';
 import { useFindIt } from '../context/FindItContext';
 import { formatRelativeDate } from '../lib/workflow';
+import { EXPO_EASE } from './ui/MotionPrimitives';
 
 type NotifCategoryFilter = 'all' | 'match' | 'verification' | 'recovery';
 
@@ -42,8 +44,6 @@ export function NotificationDrawer() {
       });
   }, [notifications, currentUser, category]);
 
-  if (!notificationDrawerOpen) return null;
-
   const handleRefresh = async () => {
     setRefreshing(true);
     try {
@@ -54,16 +54,28 @@ export function NotificationDrawer() {
   };
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="notif-drawer-title"
-      className="fixed inset-0 z-50 flex justify-end bg-[#0B1120]/45 backdrop-blur-[1px]"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) setNotificationDrawerOpen(false);
-      }}
-    >
-      <div className="w-full max-w-md bg-white h-full border-l border-slate-200 flex flex-col shadow-2xl">
+    <AnimatePresence>
+      {notificationDrawerOpen && (
+        <motion.div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="notif-drawer-title"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.2 }}
+          className="fixed inset-0 z-50 flex justify-end bg-[#0B1120]/45 backdrop-blur-[2px]"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setNotificationDrawerOpen(false);
+          }}
+        >
+          <motion.div
+            initial={{ x: '100%' }}
+            animate={{ x: 0 }}
+            exit={{ x: '100%' }}
+            transition={{ duration: 0.3, ease: EXPO_EASE }}
+            className="w-full max-w-md bg-white h-full border-l border-slate-200 flex flex-col shadow-2xl"
+          >
         <div className="px-5 py-4 border-b border-slate-200 space-y-3">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
@@ -130,7 +142,7 @@ export function NotificationDrawer() {
           </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto divide-y divide-slate-100">
+        <div data-lenis-prevent className="flex-1 overflow-y-auto divide-y divide-slate-100">
           {userNotifications.length === 0 ? (
             <div className="p-10 text-center text-sm text-slate-500">
               No notifications in this category yet. Match discoveries, verification updates, and recovery alerts appear here.
@@ -179,7 +191,9 @@ export function NotificationDrawer() {
             ))
           )}
         </div>
-      </div>
-    </div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 }

@@ -53,15 +53,28 @@ test('RBAC helpers prevent unauthorized users from modifying others reports or a
   const maya = demo.users[0];
   const devon = demo.users[1];
   const priya = demo.users[2];
-  const admin = demo.users[3];
+  const verifiedAdmin = {
+    userId: 'uid_verified_admin_test',
+    name: 'Verified Admin',
+    email: 'admin@example.com',
+    role: 'admin' as const,
+    contactPreference: 'in_app' as const,
+    createdAt: '2026-12-01T00:00:00.000Z',
+    isDemo: false,
+  };
+
+  assert.ok(
+    demo.users.every((u) => u.role === 'user' && u.email.endsWith('@demo.findit.ai')),
+    'All demo personas must be isolated @demo.findit.ai standard users'
+  );
 
   const mayaReport = demo.lostItems[0];
   assert.equal(canModifyReport(maya, mayaReport), true);
   assert.equal(canModifyReport(devon, mayaReport), false);
-  assert.equal(canModifyReport(admin, mayaReport), true);
+  assert.equal(canModifyReport(verifiedAdmin, mayaReport), true);
 
   assert.equal(canAccessMatch(maya, 'demo_user_maya', 'demo_user_devon'), true);
   assert.equal(canAccessMatch(devon, 'demo_user_maya', 'demo_user_devon'), true);
   assert.equal(canAccessMatch(priya, 'demo_user_maya', 'demo_user_devon'), false);
-  assert.equal(canAccessMatch(admin, 'demo_user_maya', 'demo_user_devon'), true);
+  assert.equal(canAccessMatch(verifiedAdmin, 'demo_user_maya', 'demo_user_devon'), true);
 });

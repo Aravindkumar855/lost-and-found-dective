@@ -130,7 +130,22 @@ export function isMapsQuotaError(err: unknown): boolean {
   );
 }
 
-/** Rounds coordinates to 4 decimal places (~11m precision) for privacy-safe approximate display. */
+/** Rounds coordinates to 4 decimal places (~11m) for internal server-side matching precision. */
 export function roundApproxCoordinate(value: number): number {
   return Math.round(value * 10000) / 10000;
+}
+
+/** Rounds publicly displayed coordinates to 2 decimal places (~1.1 km zone) for location privacy. */
+export function maskApproxZoneCoordinate(value: number): number {
+  return Math.round(value * 100) / 100;
+}
+
+/** Formats public approximate coordinates to ~2 decimal places (~1.1 km zone) without revealing exact pins. */
+export function formatApproxZoneCoords(lat: number, lng: number): string {
+  if (!isValidCoordinate(lat, lng)) {
+    return 'Approximate neighborhood zone';
+  }
+  const maskedLat = maskApproxZoneCoordinate(lat).toFixed(2);
+  const maskedLng = maskApproxZoneCoordinate(lng).toFixed(2);
+  return `${maskedLat}, ${maskedLng} (~1.1 km zone)`;
 }

@@ -12,6 +12,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { useFindIt } from '../context/FindItContext';
+import { formatApproxZoneCoords } from '../lib/mapUtils';
 import { haversineKm } from '../lib/matchingEngine';
 import { getStageMeta } from '../lib/workflow';
 import type { RetracePlan } from '../types/findit';
@@ -302,8 +303,8 @@ export function ItemDetailPage() {
               </p>
               <p className="flex items-center gap-2 text-xs text-slate-500 font-mono">
                 <Calendar className="w-3.5 h-3.5 text-slate-400 shrink-0" aria-hidden="true" />
-                Reported on {report.eventDate} · Approx zone {report.approxLat.toFixed(3)},{' '}
-                {report.approxLng.toFixed(3)}
+                Reported on {report.eventDate} ·{' '}
+                {formatApproxZoneCoords(report.approxLat, report.approxLng)}
               </p>
             </div>
 

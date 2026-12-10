@@ -324,4 +324,5 @@ export type AppView =
   | 'map'
   | 'tags'
   | 'settings'
-  | 'admin';
+  | 'admin'
+  | 'not-found';

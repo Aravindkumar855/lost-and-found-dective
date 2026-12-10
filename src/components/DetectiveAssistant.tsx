@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   ArrowRight,
   Compass,
@@ -17,6 +18,7 @@ import {
 } from 'lucide-react';
 import { useFindIt } from '../context/FindItContext';
 import { sendAssistantMessage } from '../lib/apiClient';
+import { EXPO_EASE } from './ui/MotionPrimitives';
 import type {
   AssistantCandidateMatch,
   AssistantDraftFields,
@@ -303,23 +305,36 @@ export function DetectiveAssistant() {
 
   return (
     <div className="fixed bottom-5 right-5 z-40">
-      {!open ? (
-        <button
-          type="button"
-          onClick={() => setOpen(true)}
-          aria-label="Open AI Detective Assistant"
-          className="inline-flex items-center gap-2.5 px-4 py-3 text-sm font-semibold text-white bg-[#0B1120] hover:bg-slate-800 rounded-xl shadow-lg border border-slate-700/80 transition-all"
-        >
-          <MessageSquareText className="w-4 h-4 text-indigo-300" aria-hidden="true" />
-          <span>AI Detective</span>
-        </button>
-      ) : (
-        <section
-          aria-label="AI Detective Assistant Chat"
-          className={`${
-            expanded ? 'w-[420px] sm:w-[540px]' : 'w-[350px] sm:w-[420px]'
-          } max-w-[calc(100vw-2rem)] bg-white border border-slate-200 rounded-2xl shadow-2xl flex flex-col overflow-hidden transition-[width] duration-150`}
-        >
+      <AnimatePresence mode="wait">
+        {!open ? (
+          <motion.button
+            key="assistant-fab"
+            type="button"
+            initial={{ opacity: 0, scale: 0.92, y: 8 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.92, y: 8 }}
+            whileHover={{ y: -2 }}
+            whileTap={{ scale: 0.97 }}
+            transition={{ duration: 0.2, ease: EXPO_EASE }}
+            onClick={() => setOpen(true)}
+            aria-label="Open AI Detective Assistant"
+            className="inline-flex items-center gap-2.5 px-4 py-3 text-sm font-semibold text-white bg-[#0B1120] hover:bg-slate-800 rounded-xl shadow-lg border border-slate-700/80 transition-colors"
+          >
+            <MessageSquareText className="w-4 h-4 text-indigo-300" aria-hidden="true" />
+            <span>AI Detective</span>
+          </motion.button>
+        ) : (
+          <motion.section
+            key="assistant-panel"
+            initial={{ opacity: 0, y: 16, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 12, scale: 0.96 }}
+            transition={{ duration: 0.24, ease: EXPO_EASE }}
+            aria-label="AI Detective Assistant Chat"
+            className={`${
+              expanded ? 'w-[420px] sm:w-[540px]' : 'w-[350px] sm:w-[420px]'
+            } max-w-[calc(100vw-2rem)] bg-white border border-slate-200 rounded-2xl shadow-2xl flex flex-col overflow-hidden transition-[width] duration-200 origin-bottom-right`}
+          >
           {/* Executive Midnight Navy Header */}
           <div className="px-4 py-3.5 bg-[#0B1120] text-white flex items-center justify-between gap-2">
             <div className="flex items-center gap-2.5 min-w-0">
@@ -365,6 +380,7 @@ export function DetectiveAssistant() {
 
           {/* Conversation Feed */}
           <div
+            data-lenis-prevent
             className={`p-4 space-y-3.5 overflow-y-auto bg-[#F8FAFC] ${
               expanded ? 'h-[450px]' : 'h-[360px]'
             }`}
@@ -627,8 +643,9 @@ export function DetectiveAssistant() {
               <Send className="w-4 h-4" aria-hidden="true" />
             </button>
           </form>
-        </section>
-      )}
+          </motion.section>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

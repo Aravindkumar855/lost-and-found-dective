@@ -28,6 +28,7 @@ import {
   type HealthStatus,
 } from '../lib/apiClient';
 import { validateItemReportInput } from '../lib/matchingEngine';
+import { buildPathForView, parseRouteFromPath } from '../lib/router';
 import { generateCaseCode, getStageMeta } from '../lib/workflow';
 import {
   fetchPublicReportsFromFirestore,
@@ -124,6 +125,7 @@ interface FindItContextValue {
   setNotificationDrawerOpen: (open: boolean) => void;
   toast: { type: 'success' | 'error' | 'info'; message: string } | null;
   showToast: (type: 'success' | 'error' | 'info', message: string) => void;
+  clearToast: () => void;
   signInWithGoogle: () => Promise<void>;
   signOutUser: () => Promise<void>;
   switchDemoPersona: (userId: string) => void;
@@ -197,7 +199,15 @@ const FindItContext = createContext<FindItContextValue | null>(null);
 export function FindItProvider({ children }: { children: React.ReactNode }) {
   const initialDemo = useMemo(() => createDemoDataset(), []);
 
-  const [view, setView] = useState<AppView>('landing');
+  const initialRoute = useMemo(
+    () =>
+      parseRouteFromPath(
+        typeof window !== 'undefined' ? window.location.pathname : '/'
+      ),
+    []
+  );
+
+  const [view, setViewState] = useState<AppView>(initialRoute.view);
   const [authReady, setAuthReady] = useState(false);
   const [isLoadingData, setIsLoadingData] = useState(true);
   const [isFirebaseAuthenticated, setIsFirebaseAuthenticated] = useState(false);
@@ -217,12 +227,13 @@ export function FindItProvider({ children }: { children: React.ReactNode }) {
   const [blockedUserIds, setBlockedUserIds] = useState<string[]>([]);
 
   const [selectedMatchId, setSelectedMatchId] = useState<string | null>('match_demo_2');
-  const [selectedReportId, setSelectedReportId] = useState<string | null>(null);
+  const [selectedReportId, setSelectedReportId] = useState<string | null>(initialRoute.reportId);
   const [discoverTypeFilter, setDiscoverTypeFilter] = useState<'all' | 'lost' | 'found'>('all');
   const [assistantDraft, setAssistantDraft] = useState<AssistantDraftFields | null>(null);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [notificationDrawerOpen, setNotificationDrawerOpen] = useState(false);
   const [toast, setToast] = useState<{ type: 'success' | 'error' | 'info'; message: string } | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
 
   const currentUserRef = useRef<UserProfile>(currentUser);
   const isFirebaseAuthRef = useRef<boolean>(isFirebaseAuthenticated);
@@ -250,12 +261,53 @@ export function FindItProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
+  const clearToast = useCallback(() => {
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+      toastTimerRef.current = null;
+    }
+    setToast(null);
+  }, []);
+
   const showToast = useCallback((type: 'success' | 'error' | 'info', message: string) => {
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+    }
     setToast({ type, message });
-    window.setTimeout(() => {
+    toastTimerRef.current = window.setTimeout(() => {
       setToast((prev) => (prev?.message === message ? null : prev));
+      toastTimerRef.current = null;
     }, 4500);
   }, []);
+
+  const setView = useCallback(
+    (nextView: AppView) => {
+      clearToast();
+      setViewState(nextView);
+      if (typeof window !== 'undefined') {
+        const nextPath = buildPathForView(
+          nextView,
+          nextView === 'item-detail' ? selectedReportId : null
+        );
+        if (nextPath && window.location.pathname !== nextPath) {
+          window.history.pushState({ view: nextView }, '', nextPath);
+        }
+      }
+    },
+    [clearToast, selectedReportId]
+  );
+
+  // Synchronize view when user navigates with browser Back / Forward buttons
+  useEffect(() => {
+    const onPopState = () => {
+      const parsed = parseRouteFromPath(window.location.pathname);
+      clearToast();
+      setViewState(parsed.view);
+      setSelectedReportId(parsed.reportId);
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, [clearToast]);
 
   const hydrateFromBackend = useCallback(async () => {
     try {
@@ -288,11 +340,21 @@ export function FindItProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  const openItemDetail = useCallback((reportId: string) => {
-    setSelectedReportId(reportId);
-    setView('item-detail');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  }, []);
+  const openItemDetail = useCallback(
+    (reportId: string) => {
+      clearToast();
+      setSelectedReportId(reportId);
+      setViewState('item-detail');
+      if (typeof window !== 'undefined') {
+        const nextPath = buildPathForView('item-detail', reportId);
+        if (nextPath && window.location.pathname !== nextPath) {
+          window.history.pushState({ view: 'item-detail', reportId }, '', nextPath);
+        }
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    },
+    [clearToast]
+  );
 
   // Boot check: server health + live backend bootstrap + Firestore connection test + Auth observer
   useEffect(() => {
@@ -933,6 +995,7 @@ export function FindItProvider({ children }: { children: React.ReactNode }) {
     setNotificationDrawerOpen,
     toast,
     showToast,
+    clearToast,
     signInWithGoogle,
     signOutUser,
     switchDemoPersona,

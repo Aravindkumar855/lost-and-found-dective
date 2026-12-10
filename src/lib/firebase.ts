@@ -41,8 +41,6 @@ export const db = initializeFirestore(
 export const auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
 
-export const BOOTSTRAPPED_ADMIN_EMAIL = 'arvindgamer950@gmail.com';
-
 export function handleFirestoreError(
   error: unknown,
   operationType: OperationType,

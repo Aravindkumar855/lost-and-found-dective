@@ -13,10 +13,14 @@ import type {
   UserProfile,
   VerificationRecord,
 } from '../src/types/findit';
-import type { RequestActor } from './auth';
+import { isVerifiedFirebaseAdmin, type RequestActor } from './auth';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+
+function maskPublicCoordinate(val: number): number {
+  return Number.isFinite(val) ? Math.round(val * 100) / 100 : 0;
+}
 
 export interface FindItStoreData {
   users: UserProfile[];
@@ -43,6 +47,18 @@ export class FindItBackendStore {
     this.state = this.loadOrSeed();
   }
 
+  private sanitizeLoadedUsers(users: UserProfile[]): UserProfile[] {
+    const cleaned: UserProfile[] = [];
+    for (const u of users) {
+      // Drop any legacy demo admin records or demo accounts with non-mock emails
+      if (u.userId === 'demo_admin_arvind' || (u.isDemo && !u.email.endsWith('@demo.findit.ai'))) {
+        continue;
+      }
+      cleaned.push(u.isDemo ? { ...u, role: 'user' } : u);
+    }
+    return cleaned.length > 0 ? cleaned : createDemoDataset().users;
+  }
+
   private loadOrSeed(): FindItStoreData {
     try {
       if (fs.existsSync(this.storePath)) {
@@ -50,7 +66,9 @@ export class FindItBackendStore {
         const parsed = JSON.parse(raw) as Partial<FindItStoreData>;
         if (Array.isArray(parsed.lostItems) && Array.isArray(parsed.foundItems)) {
           return {
-            users: Array.isArray(parsed.users) ? parsed.users : createDemoDataset().users,
+            users: Array.isArray(parsed.users)
+              ? this.sanitizeLoadedUsers(parsed.users)
+              : createDemoDataset().users,
             lostItems: parsed.lostItems,
             foundItems: parsed.foundItems,
             matches: Array.isArray(parsed.matches) ? parsed.matches : [],
@@ -102,10 +120,12 @@ export class FindItBackendStore {
   }
 
   public ensureUser(actor: RequestActor): UserProfile {
+    const verifiedAdmin = isVerifiedFirebaseAdmin(actor);
+    const effectiveRole: 'user' | 'admin' = verifiedAdmin ? 'admin' : 'user';
     const existing = this.state.users.find((u) => u.userId === actor.userId);
     if (existing) {
-      if (actor.role === 'admin' && existing.role !== 'admin') {
-        existing.role = 'admin';
+      if (existing.role !== effectiveRole) {
+        existing.role = effectiveRole;
         this.persist();
       }
       return existing;
@@ -114,7 +134,7 @@ export class FindItBackendStore {
       userId: actor.userId,
       name: actor.name,
       email: actor.email,
-      role: actor.role,
+      role: effectiveRole,
       contactPreference: 'in_app',
       isDemo: actor.isDemo,
       createdAt: new Date().toISOString(),
@@ -144,13 +164,14 @@ export class FindItBackendStore {
 
   public sanitizeReportForCaller(report: ItemReport, actor: RequestActor): ItemReport {
     const isOwner = report.userId === actor.userId;
-    const isAuthorizedAdmin =
-      actor.role === 'admin' && (!actor.isDemo || Boolean(report.isDemo));
+    const isAuthorizedAdmin = isVerifiedFirebaseAdmin(actor);
     if (isOwner || isAuthorizedAdmin) {
       return { ...report };
     }
     return {
       ...report,
+      approxLat: maskPublicCoordinate(report.approxLat),
+      approxLng: maskPublicCoordinate(report.approxLng),
       privateIdentifyingDetails: '',
       safeStorageNotes: undefined,
     };
@@ -158,14 +179,12 @@ export class FindItBackendStore {
 
   public buildBootstrapPayload(actor: RequestActor) {
     this.ensureUser(actor);
-    const isAdmin = actor.role === 'admin';
-    const isRealAdmin = isAdmin && !actor.isDemo;
+    const isRealAdmin = isVerifiedFirebaseAdmin(actor);
 
     const canSeeReport = (r: ItemReport) => {
       if (r.visibility === 'public') return true;
       if (r.userId === actor.userId) return true;
       if (isRealAdmin) return true;
-      if (isAdmin && actor.isDemo && r.isDemo) return true;
       return false;
     };
 
@@ -180,8 +199,7 @@ export class FindItBackendStore {
     const canSeeMatch = (m: MatchRecord) => {
       if (m.lostOwnerId === actor.userId || m.foundOwnerId === actor.userId) return true;
       if (isRealAdmin) return true;
-      if (isAdmin && actor.isDemo && m.isDemo) return true;
-      // Allow demo visitors to inspect the 3 seeded showcase matches across demo personas
+      // Allow demo visitors to inspect the seeded showcase matches across demo personas
       if (actor.isDemo && m.isDemo) return true;
       return false;
     };
@@ -211,19 +229,19 @@ export class FindItBackendStore {
       (n) => n.userId === actor.userId || (actor.isDemo && n.userId.startsWith('demo_'))
     );
 
-    const moderationQueue = isAdmin
-      ? this.state.moderationQueue.filter((item) => {
-          if (isRealAdmin) return true;
-          const targetReport = this.findReport(item.targetId);
-          return !targetReport || Boolean(targetReport.isDemo);
-        })
-      : [];
+    // Moderation queue strictly restricted to verified Firebase Admin claims
+    const moderationQueue = isRealAdmin ? this.state.moderationQueue : [];
 
-    const users = this.state.users.map((u) => ({
-      ...u,
-      // Mask non-self emails for non-admin callers
-      email: u.userId === actor.userId || isAdmin ? u.email : '',
-    }));
+    // Isolate real user PII/UIDs/emails from Demo Mode and non-admin callers
+    const users = isRealAdmin
+      ? this.state.users.map((u) => ({ ...u }))
+      : actor.isDemo
+        ? this.state.users
+            .filter((u) => Boolean(u.isDemo) && u.email.endsWith('@demo.findit.ai'))
+            .map((u) => ({ ...u, role: 'user' as const }))
+        : this.state.users
+            .filter((u) => u.userId === actor.userId)
+            .map((u) => ({ ...u }));
 
     const smartTags = this.state.smartTags.filter(
       (t) =>
@@ -233,10 +251,7 @@ export class FindItBackendStore {
     );
 
     const sanitizedRecoveryCases = recoveryCases.map((c) => {
-      const canSeePin =
-        c.lostOwnerId === actor.userId ||
-        isRealAdmin ||
-        (actor.isDemo && actor.role === 'admin' && c.lostOwnerId.startsWith('demo_'));
+      const canSeePin = c.lostOwnerId === actor.userId || isRealAdmin;
       return canSeePin ? c : { ...c, handoffPin: undefined };
     });
 

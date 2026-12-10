@@ -5,6 +5,7 @@ import path from 'node:path';
 import test from 'node:test';
 import type { AddressInfo } from 'node:net';
 import { createApp } from '../server';
+import { isVerifiedFirebaseAdmin, parseAdminClaimFromCustomAttributes } from './auth';
 import { FindItBackendStore } from './store';
 
 function makeTempStorePath(prefix: string): string {
@@ -22,14 +23,22 @@ test('FindItBackendStore persists mutations atomically across reload and strips 
     email: 'maya.lin@demo.findit.ai',
     role: 'user',
     emailVerified: false,
+    hasAdminClaim: false,
     isDemo: true,
   });
 
-  // Devon owns found_demo_2 (Blue Insulated Water Bottle); Maya MUST NOT receive its privateIdentifyingDetails
+  // Devon owns found_demo_2 (Blue Insulated Water Bottle); Maya MUST NOT receive its privateIdentifyingDetails or exact 4-decimal coords
   const foundBottle = mayaBootstrap.foundItems.find((f) => f.reportId === 'found_demo_2');
   assert.ok(foundBottle, 'found_demo_2 should be publicly visible');
   assert.equal(foundBottle.privateIdentifyingDetails, '', 'Non-owner must not receive withheld verification secrets');
   assert.equal(foundBottle.safeStorageNotes, undefined, 'Non-owner must not receive exact storage notes');
+  assert.equal(foundBottle.approxLat, Math.round(foundBottle.approxLat * 100) / 100, 'Non-owner public latitude must be masked to 2 decimals (~1.1 km)');
+  assert.equal(foundBottle.approxLng, Math.round(foundBottle.approxLng * 100) / 100, 'Non-owner public longitude must be masked to 2 decimals (~1.1 km)');
+  assert.ok(
+    mayaBootstrap.users.every((u) => u.email.endsWith('@demo.findit.ai') && u.role === 'user'),
+    'Demo bootstrap must expose only isolated @demo.findit.ai standard users'
+  );
+  assert.equal(mayaBootstrap.moderationQueue.length, 0, 'Demo bootstrap must never expose admin moderation queue');
 
   // Verify persistence across new store instance
   storeA.commit((draft) => {
@@ -137,7 +146,7 @@ test('Express REST API enforces auth, validation, RBAC, and persists reports, me
     assert.ok(bootJson.lostItems.some((r) => r.reportId === createdJson.report.reportId));
     assert.equal(bootJson.moderationQueue.length, 0, 'General user must not receive admin moderation queue');
 
-    // 5. General user is blocked (403) from resolving admin moderation items
+    // 5. General user and spoofed demo admin header are BOTH strictly blocked (403) from admin mutations
     const nonAdminResolve = await fetch(`${baseUrl}/api/admin/moderation/mod_demo_1/resolve`, {
       method: 'POST',
       headers: {
@@ -148,18 +157,53 @@ test('Express REST API enforces auth, validation, RBAC, and persists reports, me
     });
     assert.equal(nonAdminResolve.status, 403);
 
-    // 6. Demo Admin can resolve demo moderation item
-    const adminResolve = await fetch(`${baseUrl}/api/admin/moderation/mod_demo_1/resolve`, {
+    const demoAdminResolve = await fetch(`${baseUrl}/api/admin/moderation/mod_demo_1/resolve`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         'X-FindIt-Demo-User': 'demo_admin_arvind',
       },
-      body: JSON.stringify({ status: 'approved', notes: 'Verified duplicate archived.' }),
+      body: JSON.stringify({ status: 'approved', notes: 'Demo admin escalation must fail' }),
     });
-    assert.equal(adminResolve.status, 200);
-    const resolvedJson = (await adminResolve.json()) as { item: { status: string } };
-    assert.equal(resolvedJson.item.status, 'approved');
+    assert.equal(demoAdminResolve.status, 403);
+
+    const demoVisibilityMutation = await fetch(`${baseUrl}/api/reports/lost/lost_demo_1/visibility`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-FindIt-Demo-User': 'demo_admin_arvind',
+      },
+      body: JSON.stringify({ visibility: 'archived' }),
+    });
+    assert.equal(demoVisibilityMutation.status, 403);
+
+    // 6. Text-only AI attribute extraction (without photo) reliably extracts brand, color, category, and characteristics
+    const aiAnalyzeRes = await fetch(`${baseUrl}/api/ai/analyze-item`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-FindIt-Demo-User': 'demo_user_maya',
+      },
+      body: JSON.stringify({
+        itemName: 'Sony Noise-Cancelling Headphones',
+        description: 'Matte black Sony WH-1000XM5 headphones with a small silver scratch on the left earcup and a hard gray travel case.',
+        category: 'Bags and wallets',
+      }),
+    });
+    assert.equal(aiAnalyzeRes.status, 200);
+    const aiAnalyzeJson = (await aiAnalyzeRes.json()) as {
+      brand: string;
+      color: string;
+      suggestedCategory: string;
+      distinguishingCharacteristics: string;
+    };
+    assert.equal(aiAnalyzeJson.brand, 'Sony');
+    assert.equal(aiAnalyzeJson.color, 'Matte Black');
+    assert.equal(aiAnalyzeJson.suggestedCategory, 'Electronics');
+    assert.ok(
+      aiAnalyzeJson.distinguishingCharacteristics.toLowerCase().includes('scratch'),
+      'Distinguishing characteristics should extract physical cues from text'
+    );
 
     // 7. Server-side verification evaluates answers against server-held privateIdentifyingDetails
     const verRes = await fetch(`${baseUrl}/api/verifications/ver_demo_2/submit`, {
@@ -435,4 +479,52 @@ test('Express REST API enforces auth, validation, RBAC, and persists reports, me
     }
     fs.rmSync(path.dirname(storePath), { recursive: true, force: true });
   }
+});
+
+test('Firebase Admin RBAC accepts only verified Firebase custom admin claims and rejects demo/unverified actors', () => {
+  assert.equal(parseAdminClaimFromCustomAttributes('{"admin":true}'), true);
+  assert.equal(parseAdminClaimFromCustomAttributes('{"role":"admin"}'), true);
+  assert.equal(parseAdminClaimFromCustomAttributes('{"role":"user"}'), false);
+  assert.equal(parseAdminClaimFromCustomAttributes(undefined), false);
+
+  assert.equal(
+    isVerifiedFirebaseAdmin({
+      userId: 'uid_verified_admin',
+      name: 'Verified Admin',
+      email: 'ops@example.com',
+      role: 'admin',
+      emailVerified: true,
+      hasAdminClaim: true,
+      isDemo: false,
+    }),
+    true
+  );
+
+  assert.equal(
+    isVerifiedFirebaseAdmin({
+      userId: 'demo_user_maya',
+      name: 'Maya Lin',
+      email: 'maya.lin@demo.findit.ai',
+      role: 'admin',
+      emailVerified: true,
+      hasAdminClaim: true,
+      isDemo: true,
+    }),
+    false,
+    'Demo actors must never be recognized as verified Firebase admins'
+  );
+
+  assert.equal(
+    isVerifiedFirebaseAdmin({
+      userId: 'uid_unverified',
+      name: 'Unverified',
+      email: 'ops@example.com',
+      role: 'admin',
+      emailVerified: false,
+      hasAdminClaim: true,
+      isDemo: false,
+    }),
+    false,
+    'Unverified email tokens must never be recognized as verified Firebase admins'
+  );
 });
