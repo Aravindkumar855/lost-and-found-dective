@@ -124,6 +124,7 @@ export function LandingPage() {
     damping: 30,
   });
   const [activeWorkflowStep, setActiveWorkflowStep] = useState(0);
+  const [heroImageLoaded, setHeroImageLoaded] = useState(false);
 
   useMotionValueEvent(workflowProgress, 'change', (latest) => {
     const idx = Math.min(WORKFLOW_STEPS.length - 1, Math.max(0, Math.floor(latest * WORKFLOW_STEPS.length)));
@@ -314,17 +315,27 @@ export function LandingPage() {
               transition={{ duration: 0.65, delay: 0.14, ease: EXPO_EASE }}
               className="lg:col-span-6 flex"
             >
-              <div className="group relative w-full rounded-2xl overflow-hidden border border-slate-200 bg-[#0B1120] min-h-[360px] lg:min-h-[450px] shadow-md">
+              <div className="group relative w-full rounded-2xl overflow-hidden border border-slate-200 bg-[#0B1120] aspect-[4/3] min-h-[360px] lg:min-h-[450px] shadow-md">
+                {!heroImageLoaded && (
+                  <div
+                    aria-hidden="true"
+                    className="absolute inset-0 bg-gradient-to-br from-slate-800 via-slate-700 to-slate-900 animate-skeleton"
+                  />
+                )}
                 <motion.img
                   src={HERO_IMAGE_URL}
                   alt="Lost & Found Detective workspace analyzing everyday belongings including a black laptop sleeve, keys, and cobalt watch"
                   referrerPolicy="no-referrer"
+                  onLoad={() => setHeroImageLoaded(true)}
+                  onError={() => setHeroImageLoaded(true)}
                   style={
                     prefersReduced
                       ? undefined
                       : { y: heroImageY, scale: heroImageScale }
                   }
-                  className="w-full h-full object-cover opacity-90 will-change-transform"
+                  className={`w-full h-full object-cover will-change-transform transition-opacity duration-300 ${
+                    heroImageLoaded ? 'opacity-90' : 'opacity-0'
+                  }`}
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-[#0B1120] via-[#0B1120]/55 to-transparent" />
 

@@ -199,12 +199,15 @@ const FindItContext = createContext<FindItContextValue | null>(null);
 export function FindItProvider({ children }: { children: React.ReactNode }) {
   const initialDemo = useMemo(() => createDemoDataset(), []);
 
+  const initialPathname = typeof window !== 'undefined' ? window.location.pathname : '/';
+  const initialIsNotifications = initialPathname.replace(/\/+$/, '') === '/notifications';
+
   const initialRoute = useMemo(
     () =>
-      parseRouteFromPath(
-        typeof window !== 'undefined' ? window.location.pathname : '/'
-      ),
-    []
+      initialIsNotifications
+        ? { view: 'dashboard' as AppView, reportId: null }
+        : parseRouteFromPath(initialPathname),
+    [initialIsNotifications, initialPathname]
   );
 
   const [view, setViewState] = useState<AppView>(initialRoute.view);
@@ -231,7 +234,7 @@ export function FindItProvider({ children }: { children: React.ReactNode }) {
   const [discoverTypeFilter, setDiscoverTypeFilter] = useState<'all' | 'lost' | 'found'>('all');
   const [assistantDraft, setAssistantDraft] = useState<AssistantDraftFields | null>(null);
   const [authModalOpen, setAuthModalOpen] = useState(false);
-  const [notificationDrawerOpen, setNotificationDrawerOpen] = useState(false);
+  const [notificationDrawerOpen, setNotificationDrawerOpenState] = useState(initialIsNotifications);
   const [toast, setToast] = useState<{ type: 'success' | 'error' | 'info'; message: string } | null>(null);
   const toastTimerRef = useRef<number | null>(null);
 
@@ -297,11 +300,37 @@ export function FindItProvider({ children }: { children: React.ReactNode }) {
     [clearToast, selectedReportId]
   );
 
+  const setNotificationDrawerOpen = useCallback(
+    (open: boolean) => {
+      setNotificationDrawerOpenState(open);
+      if (typeof window !== 'undefined') {
+        const currentPath = window.location.pathname.replace(/\/+$/, '') || '/';
+        if (open) {
+          if (currentPath !== '/notifications') {
+            window.history.pushState({ view, notificationDrawer: true }, '', '/notifications');
+          }
+        } else if (currentPath === '/notifications') {
+          const restorePath =
+            buildPathForView(view, view === 'item-detail' ? selectedReportId : null) || '/';
+          window.history.replaceState({ view }, '', restorePath);
+        }
+      }
+    },
+    [view, selectedReportId]
+  );
+
   // Synchronize view when user navigates with browser Back / Forward buttons
   useEffect(() => {
     const onPopState = () => {
-      const parsed = parseRouteFromPath(window.location.pathname);
       clearToast();
+      const rawPath = window.location.pathname.replace(/\/+$/, '') || '/';
+      if (rawPath === '/notifications') {
+        setViewState('dashboard');
+        setNotificationDrawerOpenState(true);
+        return;
+      }
+      setNotificationDrawerOpenState(false);
+      const parsed = parseRouteFromPath(window.location.pathname);
       setViewState(parsed.view);
       setSelectedReportId(parsed.reportId);
     };

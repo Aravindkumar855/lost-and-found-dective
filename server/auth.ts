@@ -27,14 +27,26 @@ const DEMO_USER_MAP = new Map<string, UserProfile>(
 );
 
 function loadFirebaseWebApiKey(): string | null {
-  try {
-    const configPath = path.resolve(__dirname, '..', 'firebase-applet-config.json');
-    if (!fs.existsSync(configPath)) return null;
-    const raw = JSON.parse(fs.readFileSync(configPath, 'utf8')) as { apiKey?: string };
-    return typeof raw.apiKey === 'string' && raw.apiKey.trim().length > 10 ? raw.apiKey.trim() : null;
-  } catch {
-    return null;
+  const envKey = process.env.FIREBASE_WEB_API_KEY?.trim() || process.env.VITE_FIREBASE_API_KEY?.trim();
+  if (envKey && envKey.length > 10) {
+    return envKey;
   }
+  const candidatePaths = [
+    path.resolve(__dirname, '..', 'firebase-applet-config.json'),
+    path.resolve(process.cwd(), 'firebase-applet-config.json'),
+  ];
+  for (const configPath of candidatePaths) {
+    try {
+      if (!fs.existsSync(configPath)) continue;
+      const raw = JSON.parse(fs.readFileSync(configPath, 'utf8')) as { apiKey?: string };
+      if (typeof raw.apiKey === 'string' && raw.apiKey.trim().length > 10) {
+        return raw.apiKey.trim();
+      }
+    } catch {
+      // Try next path
+    }
+  }
+  return null;
 }
 
 const FIREBASE_WEB_API_KEY = loadFirebaseWebApiKey();

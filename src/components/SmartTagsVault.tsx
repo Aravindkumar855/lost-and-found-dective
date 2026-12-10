@@ -53,6 +53,8 @@ export function SmartTagsVault() {
     'Leave at nearest staffed info desk or send an anonymous location ping here.'
   );
   const [creating, setCreating] = useState(false);
+  const [tagNameError, setTagNameError] = useState<string | null>(null);
+  const [scanFormError, setScanFormError] = useState<string | null>(null);
 
   const [scanCode, setScanCode] = useState('FND-8M2K4');
   const [scanLocation, setScanLocation] = useState('');
@@ -68,9 +70,12 @@ export function SmartTagsVault() {
   const handleCreateTag = async (e: React.FormEvent) => {
     e.preventDefault();
     if (itemName.trim().length < 2) {
-      showToast('error', 'Enter an item name to generate a Safe-Return Smart Tag.');
+      const msg = 'Enter an item name (at least 2 characters) to generate a Safe-Return Smart Tag.';
+      setTagNameError(msg);
+      showToast('error', msg);
       return;
     }
+    setTagNameError(null);
     setCreating(true);
     try {
       await createSmartTag({
@@ -92,9 +97,12 @@ export function SmartTagsVault() {
   const handleScanTag = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!scanCode.trim() || scanLocation.trim().length < 3) {
-      showToast('error', 'Enter a Smart Tag code and approximate found location.');
+      const msg = 'Enter a Smart Tag code and approximate found location (at least 3 characters).';
+      setScanFormError(msg);
+      showToast('error', msg);
       return;
     }
+    setScanFormError(null);
     setScanning(true);
     setScanResult(null);
     try {
@@ -163,7 +171,7 @@ export function SmartTagsVault() {
             <h2 className="text-base font-bold text-[#0B1120]">Generate a Printable Smart Tag</h2>
           </div>
 
-          <form onSubmit={handleCreateTag} className="space-y-4">
+          <form onSubmit={handleCreateTag} noValidate className="space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label htmlFor="tagItemName" className="block text-xs font-medium text-[#0B1120] mb-1.5">
@@ -175,10 +183,26 @@ export function SmartTagsVault() {
                   required
                   maxLength={140}
                   value={itemName}
-                  onChange={(e) => setItemName(e.target.value)}
+                  onChange={(e) => {
+                    setItemName(e.target.value);
+                    if (tagNameError && e.target.value.trim().length >= 2) {
+                      setTagNameError(null);
+                    }
+                  }}
+                  aria-invalid={Boolean(tagNameError)}
+                  aria-describedby={tagNameError ? 'tagItemNameError' : undefined}
                   placeholder='e.g., Silver MacBook Pro 14", Camera Bag'
-                  className="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-300 rounded-lg focus:border-[#4F46E5] focus:outline-none"
+                  className={`w-full px-3.5 py-2.5 text-sm bg-white border rounded-lg focus:outline-none ${
+                    tagNameError
+                      ? 'border-red-400 focus:border-red-500'
+                      : 'border-slate-300 focus:border-[#4F46E5]'
+                  }`}
                 />
+                {tagNameError && (
+                  <p id="tagItemNameError" role="alert" aria-live="polite" className="text-xs text-red-600 mt-1.5">
+                    {tagNameError}
+                  </p>
+                )}
               </div>
 
               <div>
@@ -274,7 +298,7 @@ export function SmartTagsVault() {
             <span className="font-mono font-semibold text-[#0B1120]">FND-8M2K4</span>) to trigger an instant encrypted owner alert.
           </p>
 
-          <form onSubmit={handleScanTag} className="space-y-3.5">
+          <form onSubmit={handleScanTag} noValidate className="space-y-3.5">
             <div>
               <label htmlFor="scanTagCode" className="block text-xs font-medium text-[#0B1120] mb-1">
                 Smart Tag Code *
@@ -284,7 +308,10 @@ export function SmartTagsVault() {
                 type="text"
                 required
                 value={scanCode}
-                onChange={(e) => setScanCode(e.target.value.toUpperCase())}
+                onChange={(e) => {
+                  setScanCode(e.target.value.toUpperCase());
+                  if (scanFormError) setScanFormError(null);
+                }}
                 placeholder="FND-8M2K4"
                 className="w-full px-3.5 py-2 text-sm font-mono uppercase bg-white border border-slate-300 rounded-lg focus:border-[#4F46E5] focus:outline-none"
               />
@@ -300,10 +327,18 @@ export function SmartTagsVault() {
                 required
                 maxLength={180}
                 value={scanLocation}
-                onChange={(e) => setScanLocation(e.target.value)}
+                onChange={(e) => {
+                  setScanLocation(e.target.value);
+                  if (scanFormError) setScanFormError(null);
+                }}
                 placeholder="e.g., Central Library 1st Floor Info Desk"
                 className="w-full px-3.5 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:border-[#4F46E5] focus:outline-none"
               />
+              {scanFormError && (
+                <p role="alert" aria-live="polite" className="text-xs text-red-600 mt-1.5">
+                  {scanFormError}
+                </p>
+              )}
             </div>
 
             <div>

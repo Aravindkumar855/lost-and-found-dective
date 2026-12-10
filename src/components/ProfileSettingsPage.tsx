@@ -145,7 +145,7 @@ export function ProfileSettingsPage() {
         {/* Settings Left Rail */}
         <nav
           aria-label="Settings sections"
-          className="lg:col-span-3 surface-card p-2 flex lg:flex-col gap-1 overflow-x-auto"
+          className="lg:col-span-3 surface-card p-2 grid grid-cols-2 sm:grid-cols-4 lg:flex lg:flex-col gap-1"
         >
           {navItems.map((item) => {
             const Icon = item.icon;
@@ -155,14 +155,14 @@ export function ProfileSettingsPage() {
                 key={item.id}
                 type="button"
                 onClick={() => setSection(item.id)}
-                className={`flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 lg:w-full text-left ${
+                className={`flex items-center justify-center lg:justify-start gap-2 px-2.5 sm:px-3 py-2.5 rounded-lg text-[11px] sm:text-xs font-semibold transition-colors whitespace-nowrap lg:w-full text-left ${
                   active
                     ? 'bg-[#0B1120] text-white'
                     : 'text-slate-600 hover:bg-slate-100 hover:text-[#0B1120]'
                 }`}
               >
                 <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
-                {item.label}
+                <span className="truncate">{item.label}</span>
               </button>
             );
           })}
@@ -237,7 +237,7 @@ export function ProfileSettingsPage() {
                 </div>
               </div>
 
-              <div className="pt-4 border-t border-slate-100 flex justify-end">
+              <div className="pt-4 border-t border-slate-100 flex justify-start sm:justify-end">
                 <button
                   type="submit"
                   disabled={saving}
@@ -304,7 +304,7 @@ export function ProfileSettingsPage() {
                 ))}
               </div>
 
-              <div className="pt-2 flex justify-end">
+              <div className="pt-2 flex justify-start sm:justify-end">
                 <button
                   type="submit"
                   disabled={saving}
@@ -373,7 +373,7 @@ export function ProfileSettingsPage() {
                 </span>
               </div>
 
-              <div className="pt-2 flex justify-end">
+              <div className="pt-2 flex justify-start sm:justify-end">
                 <button
                   type="submit"
                   disabled={saving}

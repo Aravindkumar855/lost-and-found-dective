@@ -562,6 +562,7 @@ export function DetectiveDashboard() {
                   { id: 'all', label: 'All' },
                   { id: 'high', label: 'High' },
                   { id: 'medium', label: 'Medium' },
+                  { id: 'low', label: 'Low' },
                   { id: 'verified', label: 'Verified' },
                 ] as const
               ).map((f) => (
@@ -1535,42 +1536,69 @@ export function DetectiveDashboard() {
                           )}
 
                         {/* Advance Workflow Control */}
-                        {nextStatus && (
-                          <div className="p-4 rounded-xl border border-slate-200 bg-white space-y-3">
-                            <h4 className="text-sm font-bold text-[#0B1120]">
-                              Advance Case to: {getStageMeta(nextStatus).label}
-                            </h4>
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                              <input
-                                type="text"
-                                value={recoveryNote}
-                                onChange={(e) => setRecoveryNote(e.target.value)}
-                                placeholder="Add handoff note or confirmation detail..."
-                                aria-label="Recovery timeline note"
-                                className="px-3.5 py-2 text-sm border border-slate-300 rounded-lg focus:border-[#4F46E5] focus:outline-none"
-                              />
-                              <input
-                                type="text"
-                                value={handoffMethodDraft}
-                                onChange={(e) => setHandoffMethodDraft(e.target.value)}
-                                placeholder="Safe handoff location (e.g., Campus Security Desk)"
-                                aria-label="Safe handoff method"
-                                className="px-3.5 py-2 text-sm border border-slate-300 rounded-lg focus:border-[#4F46E5] focus:outline-none"
-                              />
-                            </div>
-                            <button
-                              type="button"
-                              onClick={handleAdvanceRecovery}
-                              disabled={advancing}
-                              className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-white bg-[#0B1120] hover:bg-slate-800 rounded-lg disabled:opacity-60"
-                            >
-                              {advancing && (
-                                <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                        {nextStatus && (() => {
+                          const requiresVerificationFirst =
+                            activeMatch.verificationStatus !== 'verified' &&
+                            (recCase?.status === 'ownership_verification_pending' ||
+                              nextStatus === 'verification_under_review' ||
+                              nextStatus === 'ownership_verified' ||
+                              nextStatus === 'recovery_arranged' ||
+                              nextStatus === 'item_recovered' ||
+                              nextStatus === 'case_closed');
+                          return (
+                            <div className="p-4 rounded-xl border border-slate-200 bg-white space-y-3">
+                              <h4 className="text-sm font-bold text-[#0B1120]">
+                                Advance Case to: {getStageMeta(nextStatus).label}
+                              </h4>
+                              {requiresVerificationFirst ? (
+                                <div className="p-3 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-950 flex items-center justify-between gap-3">
+                                  <span>
+                                    Complete and pass <strong>Ownership Verification</strong> before advancing this case to the next stage.
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() => setActiveTab('verification')}
+                                    className="px-3 py-1.5 text-xs font-semibold text-amber-950 bg-white border border-amber-300 hover:bg-amber-100 rounded-lg shrink-0"
+                                  >
+                                    Go to Verification
+                                  </button>
+                                </div>
+                              ) : (
+                                <>
+                                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                    <input
+                                      type="text"
+                                      value={recoveryNote}
+                                      onChange={(e) => setRecoveryNote(e.target.value)}
+                                      placeholder="Add handoff note or confirmation detail..."
+                                      aria-label="Recovery timeline note"
+                                      className="px-3.5 py-2 text-sm border border-slate-300 rounded-lg focus:border-[#4F46E5] focus:outline-none"
+                                    />
+                                    <input
+                                      type="text"
+                                      value={handoffMethodDraft}
+                                      onChange={(e) => setHandoffMethodDraft(e.target.value)}
+                                      placeholder="Safe handoff location (e.g., Campus Security Desk)"
+                                      aria-label="Safe handoff method"
+                                      className="px-3.5 py-2 text-sm border border-slate-300 rounded-lg focus:border-[#4F46E5] focus:outline-none"
+                                    />
+                                  </div>
+                                  <button
+                                    type="button"
+                                    onClick={handleAdvanceRecovery}
+                                    disabled={advancing}
+                                    className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-white bg-[#0B1120] hover:bg-slate-800 rounded-lg disabled:opacity-60"
+                                  >
+                                    {advancing && (
+                                      <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                                    )}
+                                    Confirm &amp; Advance to {getStageMeta(nextStatus).label}
+                                  </button>
+                                </>
                               )}
-                              Confirm &amp; Advance to {getStageMeta(nextStatus).label}
-                            </button>
-                          </div>
-                        )}
+                            </div>
+                          );
+                        })()}
 
                         {/* Case Audit Timeline */}
                         {recCase && recCase.timeline.length > 0 && (

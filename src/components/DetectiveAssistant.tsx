@@ -214,7 +214,10 @@ export function DetectiveAssistant() {
 
   const toggleVoiceDictation = () => {
     const Ctor = getSpeechRecognitionCtor();
-    if (!Ctor) return;
+    if (!Ctor) {
+      showToast('info', 'Voice dictation is unavailable in this browser. Type your message or attach a photo instead.');
+      return;
+    }
     if (listening) {
       recognitionRef.current?.stop();
       setListening(false);
@@ -230,13 +233,17 @@ export function DetectiveAssistant() {
           setInput((prev) => (prev ? `${prev} ${transcript}` : transcript));
         }
       };
-      rec.onerror = () => setListening(false);
+      rec.onerror = () => {
+        setListening(false);
+        showToast('info', 'Voice dictation is blocked or unavailable in this browser. Please type your description.');
+      };
       rec.onend = () => setListening(false);
       recognitionRef.current = rec;
       rec.start();
       setListening(true);
     } catch {
       setListening(false);
+      showToast('info', 'Unable to start voice dictation in this environment. Please type your description.');
     }
   };
 
@@ -304,7 +311,7 @@ export function DetectiveAssistant() {
     : [];
 
   return (
-    <div className="fixed bottom-5 right-5 z-40">
+    <div className="fixed bottom-4 right-4 sm:bottom-5 sm:right-5 z-40">
       <AnimatePresence mode="wait">
         {!open ? (
           <motion.button
@@ -318,7 +325,7 @@ export function DetectiveAssistant() {
             transition={{ duration: 0.2, ease: EXPO_EASE }}
             onClick={() => setOpen(true)}
             aria-label="Open AI Detective Assistant"
-            className="inline-flex items-center gap-2.5 px-4 py-3 text-sm font-semibold text-white bg-[#0B1120] hover:bg-slate-800 rounded-xl shadow-lg border border-slate-700/80 transition-colors"
+            className="inline-flex items-center gap-2 px-3.5 py-2.5 sm:px-4 sm:py-3 text-xs sm:text-sm font-semibold text-white bg-[#0B1120] hover:bg-slate-800 rounded-xl shadow-lg border border-slate-700/80 transition-colors"
           >
             <MessageSquareText className="w-4 h-4 text-indigo-300" aria-hidden="true" />
             <span>AI Detective</span>
@@ -605,26 +612,30 @@ export function DetectiveAssistant() {
               <ImagePlus className="w-4 h-4" aria-hidden="true" />
             </button>
 
-            {hasSpeechSupport && (
-              <button
-                type="button"
-                onClick={toggleVoiceDictation}
-                disabled={loading}
-                aria-label={listening ? 'Stop voice dictation' : 'Start voice dictation'}
-                title={listening ? 'Stop voice dictation' : 'Voice dictation'}
-                className={`w-9 h-9 rounded-lg border flex items-center justify-center shrink-0 transition-colors ${
-                  listening
-                    ? 'border-red-300 bg-red-50 text-red-600'
-                    : 'border-slate-200 bg-[#F8FAFC] hover:bg-slate-100 text-slate-600'
-                }`}
-              >
-                {listening ? (
-                  <MicOff className="w-4 h-4" aria-hidden="true" />
-                ) : (
-                  <Mic className="w-4 h-4" aria-hidden="true" />
-                )}
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={toggleVoiceDictation}
+              disabled={loading}
+              aria-label={listening ? 'Stop voice dictation' : 'Start voice dictation'}
+              title={
+                hasSpeechSupport
+                  ? listening
+                    ? 'Stop voice dictation'
+                    : 'Voice dictation'
+                  : 'Voice dictation unavailable in this browser'
+              }
+              className={`w-9 h-9 rounded-lg border flex items-center justify-center shrink-0 transition-colors ${
+                listening
+                  ? 'border-red-300 bg-red-50 text-red-600'
+                  : 'border-slate-200 bg-[#F8FAFC] hover:bg-slate-100 text-slate-600'
+              }`}
+            >
+              {listening ? (
+                <MicOff className="w-4 h-4" aria-hidden="true" />
+              ) : (
+                <Mic className="w-4 h-4" aria-hidden="true" />
+              )}
+            </button>
 
             <input
               type="text"

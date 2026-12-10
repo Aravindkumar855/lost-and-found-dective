@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createDemoDataset } from '../src/lib/demoSeed';
@@ -36,7 +37,12 @@ export interface FindItStoreData {
   updatedAt: string;
 }
 
-const DEFAULT_STORE_PATH = path.resolve(__dirname, '..', '.data', 'findit-store.json');
+const IS_SERVERLESS = Boolean(
+  process.env.VERCEL || process.env.VERCEL_ENV || process.env.AWS_LAMBDA_FUNCTION_NAME
+);
+const DEFAULT_STORE_PATH = IS_SERVERLESS
+  ? path.join(os.tmpdir(), 'findit-store.json')
+  : path.resolve(__dirname, '..', '.data', 'findit-store.json');
 
 export class FindItBackendStore {
   private readonly storePath: string;
@@ -99,14 +105,21 @@ export class FindItBackendStore {
   }
 
   private persist(): void {
-    const dir = path.dirname(this.storePath);
-    if (!fs.existsSync(dir)) {
-      fs.mkdirSync(dir, { recursive: true });
-    }
     this.state.updatedAt = new Date().toISOString();
-    const tmpPath = `${this.storePath}.${process.pid}.${Date.now()}.tmp`;
-    fs.writeFileSync(tmpPath, JSON.stringify(this.state, null, 2), 'utf8');
-    fs.renameSync(tmpPath, this.storePath);
+    try {
+      const dir = path.dirname(this.storePath);
+      if (!fs.existsSync(dir)) {
+        fs.mkdirSync(dir, { recursive: true });
+      }
+      const tmpPath = `${this.storePath}.${process.pid}.${Date.now()}.tmp`;
+      fs.writeFileSync(tmpPath, JSON.stringify(this.state, null, 2), 'utf8');
+      fs.renameSync(tmpPath, this.storePath);
+    } catch (err) {
+      console.warn(
+        'FindIt store persist skipped (keeping in-memory state):',
+        err instanceof Error ? err.message : err
+      );
+    }
   }
 
   public getState(): FindItStoreData {

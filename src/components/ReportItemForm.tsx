@@ -50,7 +50,7 @@ const STEPS = [
   { id: 1, title: 'Item & Photos', short: 'Details' },
   { id: 2, title: 'Time & Location', short: 'Location' },
   { id: 3, title: 'Privacy & Custody', short: 'Verification' },
-  { id: 4, title: 'Review & Match', short: 'Submit' },
+  { id: 4, title: 'Review & Match', short: 'Review' },
 ] as const;
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
@@ -102,6 +102,7 @@ export function ReportItemForm({ mode }: Props) {
   const [checkingDuplicates, setCheckingDuplicates] = useState(false);
   const [duplicateHits, setDuplicateHits] = useState<DuplicatePreviewHit[]>([]);
   const [duplicateCheckedOnce, setDuplicateCheckedOnce] = useState(false);
+  const [duplicateCheckError, setDuplicateCheckError] = useState(false);
   const [locatingGps, setLocatingGps] = useState(false);
 
   // Reset isolated form state & clear active toasts when mode switches between lost and found
@@ -121,6 +122,7 @@ export function ReportItemForm({ mode }: Props) {
     setSubmissionResult(null);
     setDuplicateHits([]);
     setDuplicateCheckedOnce(false);
+    setDuplicateCheckError(false);
     clearToast();
   }, [mode, clearToast]);
 
@@ -151,6 +153,7 @@ export function ReportItemForm({ mode }: Props) {
     if (step !== 4 || !itemName.trim()) return;
     let active = true;
     setCheckingDuplicates(true);
+    setDuplicateCheckError(false);
     checkDuplicatesAPI({
       reportType: mode,
       itemName,
@@ -164,11 +167,13 @@ export function ReportItemForm({ mode }: Props) {
         if (!active) return;
         setDuplicateHits(res.duplicates || []);
         setDuplicateCheckedOnce(true);
+        setDuplicateCheckError(false);
       })
       .catch(() => {
         if (!active) return;
         setDuplicateHits([]);
-        setDuplicateCheckedOnce(true);
+        setDuplicateCheckedOnce(false);
+        setDuplicateCheckError(true);
       })
       .finally(() => {
         if (active) setCheckingDuplicates(false);
@@ -629,7 +634,8 @@ export function ReportItemForm({ mode }: Props) {
                 >
                   {isCompleted ? <Check className="w-3.5 h-3.5" aria-hidden="true" /> : s.id}
                 </span>
-                <span className="text-xs font-semibold truncate">{s.title}</span>
+                <span className="text-xs font-semibold truncate sm:hidden">{s.short}</span>
+                <span className="text-xs font-semibold truncate hidden sm:inline">{s.title}</span>
               </button>
             );
           })}
@@ -1188,7 +1194,19 @@ export function ReportItemForm({ mode }: Props) {
                 )}
               </div>
 
-              {!checkingDuplicates && duplicateCheckedOnce && duplicateHits.length === 0 && (
+              {!checkingDuplicates && duplicateCheckError && (
+                <div
+                  role="alert"
+                  className="flex items-start gap-2 text-xs text-amber-950 bg-amber-50 border border-amber-200 rounded-lg p-3"
+                >
+                  <AlertTriangle className="w-4 h-4 text-[#D97706] shrink-0 mt-0.5" aria-hidden="true" />
+                  <span>
+                    Live duplicate screening is temporarily unavailable. Please verify you haven&apos;t already posted this item before submitting.
+                  </span>
+                </div>
+              )}
+
+              {!checkingDuplicates && !duplicateCheckError && duplicateCheckedOnce && duplicateHits.length === 0 && (
                 <p className="text-xs text-[#059669] flex items-center gap-1.5 font-medium">
                   <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
                   No duplicate {mode} reports detected in the active index. Ready to publish.
