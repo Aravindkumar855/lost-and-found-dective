@@ -1,0 +1,8 @@
+{
+  "name": "FindIt AI — The Lost & Found Detective",
+  "description": "AI-powered Lost & Found recovery platform using Gemini vision and semantic matching, ownership verification, automated notifications, and an agentic recovery workflow.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

@@ -1,0 +1,343 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Public display profile for a registered FindIt AI user. PII is stored separately in private subcollection.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "role": { "type": "string", "enum": ["user", "admin"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "role", "createdAt"]
+    },
+    "UserPrivateInfo": {
+      "title": "UserPrivateInfo",
+      "description": "Strictly owner-only and admin-only PII record for a user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 254 },
+        "contactPreference": { "type": "string", "enum": ["in_app", "email_relay", "campus_desk"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "email", "updatedAt"]
+    },
+    "ItemReport": {
+      "title": "ItemReport",
+      "description": "Privacy-safe public listing for a lost or found item. Sensitive identifying details are stored in the private subcollection.",
+      "type": "object",
+      "properties": {
+        "reportId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "reportType": { "type": "string", "enum": ["lost", "found"] },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "reporterName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "itemName": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "category": {
+          "type": "string",
+          "enum": [
+            "Electronics",
+            "Bags and wallets",
+            "Documents and IDs",
+            "Clothing",
+            "Jewelry",
+            "Keys",
+            "Books and stationery",
+            "Accessories",
+            "Other"
+          ]
+        },
+        "description": { "type": "string", "minLength": 10, "maxLength": 2000 },
+        "imageUrls": { "type": "array" },
+        "brand": { "type": "string", "maxLength": 100 },
+        "color": { "type": "string", "maxLength": 60 },
+        "distinguishingFeatures": { "type": "string", "maxLength": 600 },
+        "eventDate": { "type": "string", "maxLength": 32 },
+        "eventTime": { "type": "string", "maxLength": 32 },
+        "location": { "type": "string", "minLength": 2, "maxLength": 200 },
+        "city": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "approxLat": { "type": "number" },
+        "approxLng": { "type": "number" },
+        "contactPreference": { "type": "string", "enum": ["in_app", "email_relay", "campus_desk"] },
+        "itemCustodyStatus": { "type": "string", "maxLength": 80 },
+        "status": {
+          "type": "string",
+          "enum": [
+            "report_submitted",
+            "ai_analysis_in_progress",
+            "potential_match_found",
+            "ownership_verification_pending",
+            "verification_under_review",
+            "ownership_verified",
+            "recovery_arranged",
+            "item_recovered",
+            "case_closed"
+          ]
+        },
+        "visibility": { "type": "string", "enum": ["public", "flagged", "archived"] },
+        "isDuplicateOf": { "type": "string", "maxLength": 128 },
+        "isDemo": { "type": "boolean" },
+        "aiExtractedSummary": { "type": "string", "maxLength": 600 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "reportId",
+        "reportType",
+        "userId",
+        "reporterName",
+        "itemName",
+        "category",
+        "description",
+        "eventDate",
+        "location",
+        "city",
+        "status",
+        "visibility",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ItemPrivateDetails": {
+      "title": "ItemPrivateDetails",
+      "description": "Withheld private identifying details used exclusively for ownership verification and never exposed publicly.",
+      "type": "object",
+      "properties": {
+        "reportId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "privateIdentifyingDetails": { "type": "string", "maxLength": 1000 },
+        "safeStorageNotes": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["reportId", "userId", "privateIdentifyingDetails", "createdAt"]
+    },
+    "MatchRecord": {
+      "title": "MatchRecord",
+      "description": "AI-identified potential match between a lost report and a found report with weighted confidence scoring and explanation.",
+      "type": "object",
+      "properties": {
+        "matchId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "investigationId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "lostReportId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "foundReportId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "lostOwnerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "foundOwnerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "confidenceScore": { "type": "number" },
+        "confidenceTier": { "type": "string", "enum": ["high", "medium", "low"] },
+        "matchingFactors": { "type": "object" },
+        "explanation": { "type": "string", "minLength": 5, "maxLength": 1500 },
+        "recommendedAction": { "type": "string", "minLength": 3, "maxLength": 400 },
+        "aiSource": { "type": "string", "enum": ["gemini-live", "deterministic-fallback"] },
+        "verificationStatus": {
+          "type": "string",
+          "enum": ["pending", "questions_sent", "under_review", "verified", "rejected", "disputed"]
+        },
+        "isDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "matchId",
+        "investigationId",
+        "lostReportId",
+        "foundReportId",
+        "lostOwnerId",
+        "foundOwnerId",
+        "confidenceScore",
+        "confidenceTier",
+        "explanation",
+        "recommendedAction",
+        "aiSource",
+        "verificationStatus",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "VerificationRecord": {
+      "title": "VerificationRecord",
+      "description": "Ownership verification questions, claimant answers, AI assessment, and admin review status.",
+      "type": "object",
+      "properties": {
+        "verificationId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "matchId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "claimantId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "finderId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "questions": { "type": "array" },
+        "submittedAnswers": { "type": "array" },
+        "assessmentScore": { "type": "number" },
+        "assessmentReasoning": { "type": "string", "maxLength": 1200 },
+        "reviewStatus": {
+          "type": "string",
+          "enum": ["pending_answers", "needs_admin_review", "verified", "rejected"]
+        },
+        "reviewedBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "verificationId",
+        "matchId",
+        "claimantId",
+        "finderId",
+        "questions",
+        "reviewStatus",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "NotificationRecord": {
+      "title": "NotificationRecord",
+      "description": "User-scoped in-app notification for matches, verification, admin review, and recovery updates.",
+      "type": "object",
+      "properties": {
+        "notificationId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "message": { "type": "string", "minLength": 2, "maxLength": 600 },
+        "type": {
+          "type": "string",
+          "enum": [
+            "potential_match",
+            "high_confidence_match",
+            "verification_request",
+            "verification_completed",
+            "admin_review_required",
+            "recovery_update"
+          ]
+        },
+        "relatedMatchId": { "type": "string", "maxLength": 128 },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["notificationId", "userId", "title", "message", "type", "read", "createdAt"]
+    },
+    "RecoveryCase": {
+      "title": "RecoveryCase",
+      "description": "Guided 9-stage recovery workflow tracker linked to a match.",
+      "type": "object",
+      "properties": {
+        "recoveryId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "caseCode": { "type": "string", "minLength": 3, "maxLength": 32 },
+        "matchId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "lostOwnerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "foundOwnerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "status": {
+          "type": "string",
+          "enum": [
+            "report_submitted",
+            "ai_analysis_in_progress",
+            "potential_match_found",
+            "ownership_verification_pending",
+            "verification_under_review",
+            "ownership_verified",
+            "recovery_arranged",
+            "item_recovered",
+            "case_closed"
+          ]
+        },
+        "handoffMethod": { "type": "string", "maxLength": 200 },
+        "timeline": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "recoveryId",
+        "caseCode",
+        "matchId",
+        "lostOwnerId",
+        "foundOwnerId",
+        "status",
+        "timeline",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MatchMessage": {
+      "title": "MatchMessage",
+      "description": "Privacy-safe in-app message scoped to a specific match conversation.",
+      "type": "object",
+      "properties": {
+        "messageId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "matchId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "body": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "flagged": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["messageId", "matchId", "senderId", "senderName", "body", "flagged", "createdAt"]
+    },
+    "ModerationItem": {
+      "title": "ModerationItem",
+      "description": "Admin moderation queue entry for duplicates, suspicious reports, disputes, or reported messages.",
+      "type": "object",
+      "properties": {
+        "itemId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "targetType": { "type": "string", "enum": ["lost_item", "found_item", "match", "verification", "message", "user"] },
+        "targetId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "category": { "type": "string", "enum": ["duplicate", "suspicious", "uncertain_verification", "dispute", "reported_message"] },
+        "reason": { "type": "string", "minLength": 5, "maxLength": 600 },
+        "reportedBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "status": { "type": "string", "enum": ["open", "approved", "rejected", "resolved"] },
+        "resolutionNotes": { "type": "string", "maxLength": 600 },
+        "resolvedBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["itemId", "targetType", "targetId", "category", "reason", "reportedBy", "status", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Public user display profiles without PII."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserPrivateInfo" },
+      "description": "Isolated PII (email, contact preferences) accessible only to owner or admin."
+    },
+    "/lostItems/{reportId}": {
+      "schema": { "$ref": "#/entities/ItemReport" },
+      "description": "Privacy-safe lost item reports."
+    },
+    "/lostItems/{reportId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/ItemPrivateDetails" },
+      "description": "Withheld lost item identifying details for verification."
+    },
+    "/foundItems/{reportId}": {
+      "schema": { "$ref": "#/entities/ItemReport" },
+      "description": "Privacy-safe found item reports."
+    },
+    "/foundItems/{reportId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/ItemPrivateDetails" },
+      "description": "Withheld found item identifying details and safe storage notes."
+    },
+    "/matches/{matchId}": {
+      "schema": { "$ref": "#/entities/MatchRecord" },
+      "description": "AI-discovered potential matches restricted to participants and admins."
+    },
+    "/matches/{matchId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/MatchMessage" },
+      "description": "Match-scoped in-app messages guarded by parent match membership."
+    },
+    "/verifications/{verificationId}": {
+      "schema": { "$ref": "#/entities/VerificationRecord" },
+      "description": "Ownership verification sessions and assessments."
+    },
+    "/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/NotificationRecord" },
+      "description": "User-scoped notifications."
+    },
+    "/recoveryCases/{recoveryId}": {
+      "schema": { "$ref": "#/entities/RecoveryCase" },
+      "description": "Guided recovery workflow cases."
+    },
+    "/moderationQueue/{itemId}": {
+      "schema": { "$ref": "#/entities/ModerationItem" },
+      "description": "Admin moderation queue for duplicates, disputes, suspicious items, and reported messages."
+    }
+  }
+}
